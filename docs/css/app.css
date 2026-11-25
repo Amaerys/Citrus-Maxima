@@ -1791,3 +1791,10 @@ nav.tabs button[hidden] { display: none !important; }
 .c-chip .ag { width: 18px; height: 18px; } .dir-app .ic .ag { width: 28px; height: 28px; }
 .c-node .c-logo { pointer-events: none; } .c-node.has-logo .c-icon { opacity: 0; } .c-node.stale .c-logo { filter: grayscale(.6); opacity: .85; }
 @media (prefers-reduced-motion: reduce) { .ag > img { transition: none; } }
+/* Home (Calamansi + Zest + Autolime) and weekly reviews (25/11/2026) */
+.home-ic { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; font-size: 16px; }
+.home-ic .ag { width: 22px; height: 22px; }
+.pl-note.app-note { color: var(--text); background: color-mix(in srgb, #b6f23a 12%, transparent); border-radius: 8px; padding: 4px 8px; }
+.pl-note.app-note.trip { background: color-mix(in srgb, var(--cyan, #5ec8ff) 14%, transparent); }
+.rv-app { padding: 8px 0; } .rv-app + .rv-app { border-top: 1px solid var(--line); }
+.tiny.warn, .small.warn { color: var(--warn, #ffb020); }

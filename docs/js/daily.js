@@ -3,6 +3,7 @@ import { briefOn } from './custom.js';
 import { live as mandarinLive } from './mandarin.js';
 import { live as bergamotLive, todayLine as bergamotLine } from './bergamot.js';
 import { live as calamansiLive, todayLine as calamansiLine } from './calamansi.js';
+import { live as autolimeLive, todayLines as carLines } from './autolime.js';
 import { live as clementineLive, todayLine as clementineToday } from './clementine.js';
 import { keyOf, fromKey, addDays, startOfDay } from './util.js';
 import { dayInfo, myDay } from './model.js';
@@ -48,6 +49,7 @@ export function briefing(s, now = new Date()) {
   if (md.today && N.nurseRotas(s).length) { const t = nurseLine(N.workingWithMe(s, day, mine)); if (t) out.push({ icon: '💉', text: t.text }); if (t?.head) out.push({ icon: '🧭', text: t.head }); }
   if (calamansiLive(s)) { const t = calamansiLine(s); if (t) out.push({ icon: '🏠', text: t }); }   // Calamansi owns chores now
   else { const due = C.choreList(s).filter(c => C.dueDate(c, day) <= day).map(c => c.title); if (due.length) out.push({ icon: '🏠', text: `Due at home: ${due.slice(0, 3).join(', ')}` }); }
+  if (autolimeLive(s)) { const t = carLines(s, now); if (t.length) out.push({ icon: '🚗', text: `Car: ${t.join(' · ')}` }); }   // Autolime owns the car (25/11/2026)
   if (bergamotLive(s)) { const t = bergamotLine(s); if (t) out.push({ icon: '✅', text: t }); }   // Bergamot owns tasks now
   else { const tasks = rec(s.tasks).filter(t => !t.done && t.due === key).map(t => t.title); if (tasks.length) out.push({ icon: '✅', text: `${tasks.length} task${tasks.length > 1 ? 's' : ''} due: ${tasks.slice(0, 2).join(', ')}` }); }
   if (clementineLive(s)) { const t = clementineToday(s); if (t) out.push({ icon: '🎂', text: t }); } else {   // Clementine owns birthdays now
@@ -57,7 +59,7 @@ export function briefing(s, now = new Date()) {
   const job = currentJob(s); if (job) for (const k of upcoming(job, day, 14)) out.push({ icon: '📄', text: `${k.label} in ${k.days} days` });
   const ce = X.contractEnds(s, day, 7); if (ce.length) out.push({ icon: '📄', text: `Nurse contract ending: ${ce.slice(0, 2).map(c => fn(c)).join(', ')}` });
   // Settings › Customise › Briefing switches lines off; the shift line always stays
-  const ID_OF = { '👥': 'team', '💉': 'nurses', '🧭': 'nurses', '🏠': 'home', '✅': 'tasks', '🎂': 'birthdays', '⏱': 'hours', '📄': 'contract' };
+  const ID_OF = { '👥': 'team', '💉': 'nurses', '🧭': 'nurses', '🏠': 'home', '🚗': 'home', '✅': 'tasks', '🎂': 'birthdays', '⏱': 'hours', '📄': 'contract' };
   const mdl = mandarinLive(s);   // nurse and contract lines come from Mandarin's own brief now
   return out.filter(l => !ID_OF[l.icon] || (briefOn(s, ID_OF[l.icon]) && !(mdl && (ID_OF[l.icon] === 'nurses' || ID_OF[l.icon] === 'contract'))));
 }

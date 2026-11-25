@@ -31,6 +31,8 @@ import * as CZ from './custom.js';
 import * as MD from './mandarin.js';
 import * as CL from './clementine.js';
 import * as KA from './calamansi.js';
+import * as AL from './autolime.js';
+import * as RV from './reviews.js';
 import * as BG from './bergamot.js';
 import * as SD from './sudachi.js';
 import * as REG from './registry.js';
@@ -326,6 +328,8 @@ async function refreshAllNow(manual, { full = false } = {}) {
       plan.rotas ? step('rotas', pullRotasFromDrive) : null,
       plan.apps ? step('apps', async () => { maps = await syncApps(); }) : plan.appFiles?.size ? step('apps', () => syncApps(plan.appFiles)) : null,
       step('calendar', () => syncCalendar(manual || plan.full)),
+      // the apps' weekly Claude reviews: one Drive search, at most every 3 hours (or on a pull-to-refresh)
+      manual || Date.now() - (rt.reviewsAt || 0) > 3 * 3600000 ? step('reviews', async () => { rt.reviews = await RV.refresh(G, rt.reviews || RV.load()); rt.reviewsAt = Date.now(); }) : null,
     ]);
     // Drive layout (Settings › Drive): tag every app folder, move the ones whose apps are ready, refresh Citrus/00 Hub/Map.json — once a day
     if (S().settings.driveOrganise && plan.full && Date.now() - (S().settings.driveOrganisedAt || 0) > 20 * 3600000) await step('organise', () => organiseNow({ quiet: true }));
@@ -870,10 +874,11 @@ function renderToday() {
   // people-ui scores its own card: the evening "tomorrow's postings not set" nudge stays above the fold (beta T04-05)
   if (!mdLive) add(PU.todayCard(), PU.todayScore(working), 'Nurses');
   add(MU.inboxPanel(3), 96, 'From your apps');
-  add(acrossCard({ compact: true }), IN.behind(S()).length ? 62 : 30, 'Across your apps');   // things sent in (postings, swaps, tasks) wait on Today too, not only in Mind
+  add(acrossCard({ compact: true }), IN.behind(S()).length ? 62 : 30, 'Across your apps');
+  { const rvs = RV.current(rt.reviews ||= RV.load()); add(reviewsCard({ compact: true }), rvs.some(r => r.needsYou.length) ? 64 : 28, 'Weekly reviews'); }   // things sent in (postings, swaps, tasks) wait on Today too, not only in Mind
   if (!mdLive) add(RU.todayCard(), 80, 'Contract dates');
   if (!wide) add(planCard(now), 70, 'Plan');   // the wide cockpit has its own Plan column
-  if (KA.live(S())) { const k = calamansiToday(); add(k, KA.chores(S()).some(c => c.late > 0) ? 75 : 55, 'Home'); } else add(CU.todayCard(), CU.todayScore(), 'Home');   // an overdue chore moves above Plan (beta T05-29)
+  if (KA.homeLive(S())) { const k = calamansiToday(); add(k, KA.chores(S()).some(c => c.late > 0) || AL.todayLines(S()).some(l => /expire|today/.test(l)) ? 75 : 55, 'Home'); } else add(CU.todayCard(), CU.todayScore(), 'Home');   // an overdue chore moves above Plan (beta T05-29)
   add(BG.live(S()) ? bergamotToday() : MU.mindCard(), 58, 'Mind');
   if (SD.live(S())) add(sudachiToday(), 26, 'Media');
   if (info.hasRota) add(onCallCard(info), working ? 40 : 22, 'On call');
@@ -1468,26 +1473,49 @@ function bergamotToday() {
     hb.due ? h('div', { class: 'small' }, `Habits ${hb.done}/${hb.due}${hb.pending.length ? ` · left: ${hb.pending.slice(0, 3).join(', ')}` : ''}`) : null,
     h('div', { class: 'small dim' }, j ? 'Journal written today ✓' : 'Not journaled yet today'));
 }
+// Home: three apps since 25/11/2026 — Calamansi (chores, bills), Zest (food: meals, fridge, shopping, protein/fibre), Autolime (the car).
+// Each part shows only once its app reports; until Zest does, the food comes from Calamansi's own copy.
+function homeHead(app, title, site, fallback) {
+  const st = mergedApps()[app] || {}, m = appMeta(app, st), go = (url) => window.open(url, '_blank', 'noopener');
+  return h('div', { class: 'card' }, h('div', { class: 'row' }, h('span', { class: 'home-ic', 'aria-hidden': 'true' }, appGlyph(m.icon, m.logo, m.title)), h('div', { class: 'title grow' }, title)),
+    h('div', { class: 'small' }, st.summary || fallback),
+    h('div', { class: 'row wrap', style: { marginTop: '8px', gap: '6px' } }, h('button', { class: 'btn primary', onClick: () => go(`${site}?from=citrus`) }, `Open ${m.title}`), ...(st.actions || []).slice(0, 4).map(x => h('button', { class: 'btn sm', onClick: () => go(x.url) }, x.label))));
+}
 function calamansiPanel() {
-  const s = S(), st = mergedApps().calamansi || {}, go = (url) => window.open(url, '_blank', 'noopener');
-  const ch = KA.chores(s), ml = KA.meals(s), sh = KA.shopping(s), fr = KA.fridge(s), bl = KA.bills(s);
+  const s = S(), apps = mergedApps(), zest = KA.kitchenApp(s) === 'zest';
+  const ch = KA.chores(s), ml = KA.meals(s), sh = KA.shopping(s), fr = KA.fridge(s), bl = KA.bills(s), nu = KA.nutrition(s);
   const mealRow = (m) => h('div', { class: 'row' }, h('span', { class: 'small', style: { minWidth: '6.5em' } }, m.label), h('span', { class: `small grow ${m.done ? 'dim' : ''}` }, `${m.icon ? m.icon + ' ' : ''}${m.title}${m.packed ? ' · packed' : ''}${m.done ? ' ✓' : ''}`));
-  return [h('div', { class: 'card' }, h('div', { class: 'title' }, '🍋 Calamansi'), h('div', { class: 'small' }, st.summary || 'Your chores, meals, fridge, shopping, bills and car live in Calamansi now.'),
-      h('div', { class: 'row wrap', style: { marginTop: '8px', gap: '6px' } }, h('button', { class: 'btn primary', onClick: () => go(`${KA.SITE}?from=citrus`) }, 'Open Calamansi'), ...(st.actions || []).map(x => h('button', { class: 'btn sm', onClick: () => go(x.url) }, x.label)))),
-    ch.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Chores'), ...ch.map(c => h('div', { class: 'row' }, h('span', { class: 'small grow' }, `${c.icon ? c.icon + ' ' : ''}${c.title}`), h('span', { class: `tiny ${c.late > 0 ? 'bad' : 'dim'}` }, c.status)))) : null,
+  const bar = (label, v, g, unit) => h('div', { class: 'row' }, h('span', { class: 'small', style: { minWidth: '4.5em' } }, label), h('span', { class: 'pl-bar grow', 'aria-hidden': 'true' }, h('i', { class: 'd', style: { width: `${g ? Math.min(100, v / g * 100) : 0}%` } })), h('span', { class: 'tiny dim' }, `${v}${g ? ` / ${g}` : ''} ${unit}`));
+  const food = [
+    nu && (nu.goal.protein || nu.goal.fibre) ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Eaten today'), nu.goal.protein ? bar('Protein', nu.protein, nu.goal.protein, 'g') : null, nu.goal.fibre ? bar('Fibre', nu.fibre, nu.goal.fibre, 'g') : null) : null,
     ml.today.length || ml.tomorrow.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Meals'), ...ml.today.map(mealRow), ml.tomorrow.length ? h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Tomorrow') : null, ...ml.tomorrow.map(mealRow),
       ml.batch ? h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, `Batch cook ${ml.batch.date}: ${ml.batch.title}${ml.batch.portions ? ` (${ml.batch.portions} portions)` : ''}`) : null) : null,
     fr.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Use first'), h('div', { class: 'small' }, fr.map(f => `${f.name}${f.days == null ? '' : f.days <= 0 ? ' (today)' : ` (${f.days}d)`}`).join(', '))) : null,
-    sh.open ? h('div', { class: 'card' }, h('div', { class: 'title' }, `Shopping · ${sh.open}`), h('div', { class: 'small' }, sh.items.join(', '))) : null,
-    bl.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Bills'), ...bl.map(b => h('div', { class: 'row' }, h('span', { class: 'small grow' }, b.title), h('span', { class: 'tiny dim' }, `${b.due}${b.amount ? ` · ${b.amount} SAR` : ''}`)))) : null,
-    h('div', { class: 'tiny dim', style: { margin: '6px 2px' } }, 'Calamansi updates this when it syncs. Tick chores and plan meals there.')].filter(Boolean);
+    sh.open ? h('div', { class: 'card' }, h('div', { class: 'title' }, `Shopping · ${sh.open}`), h('div', { class: 'small' }, sh.items.join(', '))) : null];
+  const car = AL.car(s), sv = AL.service(s), tr = AL.trip(s), pp = AL.papers(s), dmy = (k) => `${k.slice(8)}/${k.slice(5, 7)}`;
+  const carPart = [
+    homeHead('autolime', 'Car · Autolime', AL.SITE, 'Service, papers, fuel and road trips.'),
+    car || sv || tr || pp.length ? h('div', { class: 'card' },
+      car ? h('div', { class: 'row' }, h('span', { class: 'small grow' }, `${car.name} · ${car.odo.toLocaleString('en')} km${car.guessed ? ' (estimated)' : ''}`), car.health != null ? h('span', { class: `chip${car.health < 60 ? ' warn' : ''}` }, `health ${car.health}%`) : null) : null,
+      sv ? h('div', { class: 'small' }, `Service day ${dmy(sv.date)}${sv.items.length ? `: ${sv.items.join(', ')}` : ''}`) : null,
+      tr ? h('div', { class: 'small' }, `${tr.name} ${dmy(tr.date)}–${dmy(tr.end)}${tr.km ? ` · ${tr.km.toLocaleString('en')} km` : ''}`) : null,
+      ...pp.slice(0, 4).map(p => h('div', { class: 'row' }, h('span', { class: 'small grow' }, p.label), h('span', { class: `tiny ${p.days < 0 ? 'bad' : p.days <= 30 ? 'warn' : 'dim'}` }, p.days < 0 ? `expired ${-p.days} d ago` : `${dmy(p.date)} · ${p.days} d`)))) : null];
+  return [
+    apps.calamansi ? homeHead('calamansi', 'Home · Calamansi', KA.SITE, 'Chores, home and bills.') : null,
+    ch.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Chores'), ...ch.map(c => h('div', { class: 'row' }, h('span', { class: 'small grow' }, `${c.icon ? c.icon + ' ' : ''}${c.title}`), h('span', { class: `tiny ${c.late > 0 ? 'bad' : 'dim'}` }, c.status)))) : null,
+    bl.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Bills'), ...bl.map(b => h('div', { class: 'row' }, h('span', { class: 'small grow' }, b.title), h('span', { class: 'tiny dim' }, `${/^\d{4}-\d{2}-\d{2}$/.test(b.due) ? dmy(b.due) : b.due}${b.amount ? ` · ${b.amount} SAR` : ''}`)))) : null,
+    zest ? homeHead('zest', 'Food · Zest', KA.ZEST_SITE, 'Recipes, meals, the fridge and shopping.') : null,
+    ...food,
+    apps.autolime ? carPart : null,
+    h('div', { class: 'tiny dim', style: { margin: '6px 2px' } }, `${['Calamansi', zest ? 'Zest' : '', apps.autolime ? 'Autolime' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')} update this when they sync. Tick and plan things there.`)].flat().filter(Boolean);
 }
 function calamansiToday() {
-  const s = S(), ch = KA.chores(s).filter(c => c.late > 0 || /today|now/.test(c.status)), ml = KA.meals(s).today.filter(m => !m.done);
-  if (!ch.length && !ml.length) return null;
-  return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, '🍋 Home'), h('button', { class: 'btn sm ghost', onClick: () => { rt.workSeg = 'home'; show('rota'); } }, 'Open')),
+  const s = S(), ch = KA.chores(s).filter(c => c.late > 0 || /today|now/.test(c.status)), ml = KA.meals(s).today.filter(m => !m.done), car = AL.todayLines(s), nu = KA.nutrition(s);
+  if (!ch.length && !ml.length && !car.length) return null;
+  return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, '🏠 Home'), h('button', { class: 'btn sm ghost', onClick: () => { rt.workSeg = 'home'; show('rota'); } }, 'Open')),
     ch.length ? h('div', { class: 'small' }, `Chores: ${ch.slice(0, 4).map(c => `${c.title} (${c.status})`).join(', ')}`) : null,
-    ml.length ? h('div', { class: 'small' }, `Meals: ${ml.slice(0, 3).map(m => `${m.label} ${m.title}`).join(' · ')}`) : null);
+    ml.length ? h('div', { class: 'small' }, `Meals: ${ml.slice(0, 3).map(m => `${m.label} ${m.title}`).join(' · ')}${nu && nu.goal.protein ? ` · protein ${nu.protein}/${nu.goal.protein} g` : ''}`) : null,
+    car.length ? h('div', { class: 'small' }, `Car: ${car.join(' · ')}`) : null);
 }
 function mandarinPanel() {
   const s = S(), st = mergedApps().mandarin || {}, days = MD.nextDays(s), go = (url) => window.open(url, '_blank', 'noopener');
@@ -1503,7 +1531,7 @@ function renderWork() {
   if (MD.live(S())) {   // Mandarin owns the work now: Citrus shows what it publishes + opens it; Home stays here until Calamansi
     const seg = rt.workSeg === 'home' && !CZ.custom(S()).workSegs.hidden.includes('home') ? 'home' : 'mandarin';
     const bar = h('div', { class: 'seg work-seg', role: 'tablist' }, [['mandarin', 'Mandarin'], ['home', 'Home']].filter(([id]) => id === 'mandarin' || !CZ.custom(S()).workSegs.hidden.includes(id)).map(([id, l]) => h('button', { class: seg === id ? 'active' : '', role: 'tab', 'aria-selected': seg === id ? 'true' : 'false', onClick: () => { rt.workSeg = id; render(); } }, l)));
-    return [h('h1', {}, 'Work'), bar, ...[seg === 'home' ? (KA.live(S()) ? calamansiPanel() : CU.renderHome()) : mandarinPanel()].flat()];
+    return [h('h1', {}, 'Work'), bar, ...[seg === 'home' ? (KA.homeLive(S()) ? calamansiPanel() : CU.renderHome()) : mandarinPanel()].flat()];
   }
   const SEG = CZ.visibleWorkSegs(S()), want = rt.workSeg || workSegDefault, seg = SEG.some(([id]) => id === want) ? want : SEG[0][0];   // hidden segments (Customise) are skipped
   const bar = h('div', { class: 'seg work-seg', role: 'tablist' }, SEG.map(([id, l]) => h('button', { class: seg === id ? 'active' : '', role: 'tab', 'aria-selected': seg === id ? 'true' : 'false', onClick: () => { rt.workSeg = id; render(); window.scrollTo(0, 0); } }, l)));
@@ -1772,7 +1800,7 @@ function renderPlan() {
   if (!Object.keys(s.rotas).length || !s.me) out.push(h('div', { class: 'banner' }, h('span', { class: 'grow' }, !Object.keys(s.rotas).length ? 'No rota loaded, so every day is planned as a free day. Import your rota first.' : 'Pick your row in Settings › Me so the plan can work around your shifts.'),
     h('button', { class: 'btn sm', onClick: () => show(!Object.keys(s.rotas).length ? 'rota' : 'more') }, !Object.keys(s.rotas).length ? 'Import' : 'Settings')));
   out.splice(1, 0, segBar);
-  { const ac = acrossCard(); if (ac) out.push(ac); }
+  { const ac = acrossCard(); if (ac) out.push(ac); const rv2 = reviewsCard(); if (rv2) out.push(rv2); }
   out.push(planWeekCard(days, now));
   const rv = reviewCard(); if (rv) out.push(rv);
   out.push(h('div', { class: 'plan-days' }, ...days.map(d => planDayCard(d, now))));
@@ -1847,6 +1875,7 @@ function planDayCard(d, now) {
     info.label ? h('div', { class: 'pl-mode' }, capFirst(info.label)) : null,
     dayRibbon(d, k === keyOf(now) ? now.getHours() * 60 + now.getMinutes() : null),
     ...notes.map(n => h('div', { class: 'pl-note' }, n)),
+    ...AL.dayNotes(S(), k).map(n => h('div', { class: `pl-note app-note ${n.kind}` }, `${n.kind === 'trip' ? '🛣️' : '🔧'} ${n.text}`)),
     h('div', { class: 'pl-rows' }, ...rows.map(r => r.type === 'block' ? blockRow(r.block, date, info.label) : h('div', { class: `pl-fix ${r.type}${r.night ? ' night' : ''}${r.lights ? ' lights' : ''}` }, h('span', { class: 'pl-time' }, r.time), h('span', { class: 't' }, r.label), r.sub ? h('span', { class: 'pl-sub' }, r.sub) : null))),
     !blocks.length && empty ? h('div', { class: 'pl-empty' }, empty) : null);
 }
@@ -1988,6 +2017,25 @@ function dayKindOf(k) {
   if (prev?.shift?.type === 'N' && cur?.shift?.type !== 'N') return 'postnight';
   if (!cur) return 'off';
   return cur.shift?.type === 'N' ? 'night' : 'day';
+}
+/** Every app's newest weekly review from the Claude loop (reviews.js): score, the week in one line, next week's focus, what needs you. */
+function reviewsCard({ compact = false } = {}) {
+  const list = RV.current(rt.reviews ||= RV.load()); if (!list.length) return null;
+  const dmy = (k) => `${k.slice(8)}/${k.slice(5, 7)}`, open = (app) => { const u = appMeta(app, mergedApps()[app] || {}).url; if (u) window.open(`${u}${u.includes('?') ? '&' : '?'}from=citrus`, '_blank', 'noopener'); };
+  const needs = list.flatMap(r => r.needsYou.map(t => ({ app: r.app, t })));
+  if (compact) return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Weekly reviews'), h('button', { class: 'btn sm ghost', onClick: () => { rt.planSeg = 'week'; show('plan'); } }, 'More')),
+    ...list.slice(0, 3).map(r => { const m = appMeta(r.app, mergedApps()[r.app] || {}); return h('div', { class: 'small' }, `${m.title}${r.score ? ` ${r.score.value}/100` : ''}: ${r.headline}`); }),
+    needs.length ? h('div', { class: 'tiny warn' }, `Needs you: ${needs.length} decision${needs.length === 1 ? '' : 's'}`) : null);
+  return h('div', { class: 'card reviews' }, h('div', { class: 'title' }, 'Weekly reviews'),
+    ...list.map(r => { const m = appMeta(r.app, mergedApps()[r.app] || {});
+      return h('div', { class: 'rv-app', style: { '--c': m.color } },
+        h('div', { class: 'row' }, h('span', { class: 'home-ic', 'aria-hidden': 'true' }, appGlyph(m.icon, m.logo, m.title)), h('b', { class: 'grow' }, `${m.title} · ${r.kind === 'month' ? 'month' : 'week'} of ${dmy(r.week.start)}`),
+          r.score ? h('span', { class: 'chip', title: r.score.why }, `${r.score.value}/100`) : null, m.url ? h('button', { class: 'btn sm ghost', onClick: () => open(r.app) }, 'Open') : null),
+        h('div', { class: 'small' }, r.headline),
+        r.focus.length ? h('div', { class: 'tiny dim', style: { marginTop: '4px' } }, 'Next week: ' + r.focus.join(' · ')) : null,
+        ...r.needsYou.map(t => h('div', { class: 'tiny warn' }, `Needs you: ${t}`)),
+        r.shipped.length ? h('div', { class: 'tiny dim' }, `Fixed: ${r.shipped.map(x => `${x.version} ${x.what}`).join(' · ')}`) : null); }),
+    h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Written each week by Claude from what each app sends. Suggestions are taken inside the app.'));
 }
 function acrossCard({ compact = false } = {}) {
   const s = S(), wk = IN.week(s), late = IN.behind(s), memo = new Map(), fx = IN.shiftEffects(s, (k) => { if (!memo.has(k)) memo.set(k, dayKindOf(k)); return memo.get(k); });

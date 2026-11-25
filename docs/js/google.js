@@ -361,6 +361,16 @@ async function readJsonFile(file) {
   try { return JSON.parse(decode(buf)); } catch { return null; }
 }
 
+// ════════════════════════════════════════ weekly reviews (the Claude loop, claude/claude-loop.md)
+/** Every app's weekly review files (<app>-review-<weekStart>[-n].json, written by the scheduled Claude task into the app's own claude/ folder):
+ *  one search for the whole Drive, newest first. Read only: Citrus never writes them. */
+export async function listReviews() {
+  const q = "name contains '-review-' and trashed=false";
+  const r = await gfetch(`${DRIVE}/files?spaces=drive&pageSize=60&orderBy=${encodeURIComponent('modifiedTime desc')}&fields=${encodeURIComponent('files(id,name,modifiedTime,size)')}&q=${encodeURIComponent(q)}`);
+  return (r?.files || []).filter(f => /^[a-z][a-z0-9-]{1,20}-review-\d{4}-\d{2}-\d{2}(-\d{1,2})?\.json$/.test(f.name) && !(+f.size > 250000));
+}
+export async function readJsonById(id) { return readJsonFile({ id }); }
+
 // ════════════════════════════════════════ changes feed
 /** A token marking "now" in the Drive changes feed. */
 export async function startToken() { return (await gfetch(`${DRIVE}/changes/startPageToken`))?.startPageToken || ''; }

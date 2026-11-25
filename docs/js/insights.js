@@ -4,7 +4,7 @@
 //  2. shiftEffects(): how a number moves with your shifts (after a night / night / day / off), from the daily history.
 import { keyOf, fromKey, addDays } from './util.js';
 
-const TITLE = { mandarin: 'Work', clementine: 'People', calamansi: 'Home', bergamot: 'Mind', sudachi: 'Media', orange: 'Fitness', yuzu: 'Flashcards', mephisto: 'German', buffer: 'Blood gases', sinus: 'ECG', kumquat: 'Biostatistics', embergine: 'Arrest sim', bassiet: 'Step 1' };
+const TITLE = { mandarin: 'Work', clementine: 'People', calamansi: 'Home', zest: 'Food', autolime: 'Car', bergamot: 'Mind', sudachi: 'Media', orange: 'Fitness', yuzu: 'Flashcards', mephisto: 'German', buffer: 'Blood gases', sinus: 'ECG', kumquat: 'Biostatistics', embergine: 'Arrest sim', bassiet: 'Step 1' };
 const LOWER_BETTER = /overdue|due|expiring|open/i;   // a goal of 0 on these means "none left" (cards due, chores overdue, food to use up)
 
 /** Latest value of every series, grouped by app: [{app, area, rows:[{key,label,v,goal,unit,ok,pct,date}]}]. Stale (> 8 days) series are left out. */
