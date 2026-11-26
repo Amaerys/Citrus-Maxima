@@ -187,10 +187,24 @@ function setUi(patch) {
   // the control you just tapped stays where your finger is, even when a bigger text size grows the page (beta T09-18)
   if (rt.view === 'more') document.querySelector('#view-more .ui-pick')?.scrollIntoView({ block: 'nearest' });
 }
-function applyTheme() { const u = getUi(), r = document.documentElement; r.dataset.ui = u.ui; r.dataset.size = u.size; r.dataset.theme = u.ui === 'paper' ? 'light' : 'dark'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = u.ui === 'paper' ? '#F3F4F9' : u.ui === 'arcade' ? '#12141F' : '#0e0f13'; }
+function applyTheme() { const u = getUi(), r = document.documentElement; r.dataset.ui = u.ui; r.dataset.size = u.size; r.dataset.theme = u.ui === 'paper' ? 'light' : 'dark'; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = u.ui === 'paper' ? '#F3F4F9' : u.ui === 'arcade' ? '#12141F' : '#121420'; }
 
 // ---------------- sync ----------------
+// the top-bar mark: while Citrus syncs, its pip travels round the peel ring (hidden while it passes behind the fruit)
+let orbitRaf = 0;
+function orbitPip(on) {
+  const pip = document.querySelector('.topbar .mark .pip'); if (!pip) return;
+  if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) { cancelAnimationFrame(orbitRaf); orbitRaf = 0; pip.setAttribute('cx', '33'); pip.setAttribute('cy', '73.6'); pip.setAttribute('transform', 'rotate(20 33 73.6)'); pip.style.opacity = ''; return; }
+  if (orbitRaf) return;
+  const t0 = performance.now();
+  const step = (now) => { const t = (122 + ((now - t0) / 2200) * 360) % 360, r = (t * Math.PI) / 180, x = 60 + 51 * Math.cos(r), y = 60 + 16 * Math.sin(r);
+    pip.setAttribute('cx', x.toFixed(1)); pip.setAttribute('cy', y.toFixed(1)); pip.setAttribute('transform', `rotate(20 ${x.toFixed(1)} ${y.toFixed(1)})`);
+    pip.style.opacity = y < 60 && Math.abs(x - 60) < 36 ? '0' : y < 60 ? '.55' : '1';
+    orbitRaf = requestAnimationFrame(step); };
+  orbitRaf = requestAnimationFrame(step);
+}
 function renderSync() {
+  orbitPip(!!rt.syncing);
   const dot = $('#syncDot'), txt = $('#syncText');
   const signed = G.isSignedIn();
   dot.className = 'sync ' + (rt.syncing ? 'busy' : signed && rt.online ? 'on' : '');
@@ -991,7 +1005,7 @@ function dayDial(date) {
   const k = keyOf(date);
   const { busy, today, overnightTail } = dayBusy(s, date, rt.events[k] || []);
   const R = 100, C = 110, rOuter = 92, w = 14;
-  const ang = (min) => (min / 1440) * 2 * Math.PI - Math.PI / 2;
+  const ang = (min) => ((min + 720) / 1440) * 2 * Math.PI - Math.PI / 2;   // noon at the top (concept C, 26/11/2026): the waking day reads round the top
   const pt = (r, min) => [C + r * Math.cos(ang(min)), C + r * Math.sin(ang(min))];
   const svgNS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(svgNS, tag); for (const [k2, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k2, v); for (const c of kids.flat()) if (c) e.append(c); return e; };
@@ -1007,8 +1021,8 @@ function dayDial(date) {
   // base ring
   paths.push(el('circle', { cx: C, cy: C, r: rOuter, fill: 'none', stroke: 'var(--line)', 'stroke-width': w }));
   for (const b of busy) {
-    const color = b.kind === 'shift' ? (today?.shift.type === 'N' || overnightTail && b.start === 0 ? 'var(--night)' : 'var(--day)') : b.kind === 'sleep' ? 'var(--line2)' : b.kind === 'event' ? 'var(--blue)' : b.kind === 'protected' ? 'var(--dim)' : 'var(--orange)';
-    push(rOuter, b.start, Math.min(1440, b.end), color, b.kind === 'sleep' ? { 'stroke-dasharray': '2 3' } : {});
+    const color = b.kind === 'shift' ? (today?.shift.type === 'N' || overnightTail && b.start === 0 ? 'var(--night)' : 'var(--sig, var(--orange))') : b.kind === 'sleep' ? 'var(--night-soft)' : b.kind === 'event' ? 'var(--blue)' : b.kind === 'protected' ? 'var(--dim)' : 'var(--orange)';
+    push(rOuter, b.start, Math.min(1440, b.end), color, {});
   }
   // commute = thin inner marks around shift
   for (const p of [...(rt.suggestions[k] || [])]) push(rOuter - w - 4, p.start, p.end, p.color || 'var(--orange)', { 'stroke-width': 5, 'stroke-dasharray': '3 2' });
@@ -1019,12 +1033,17 @@ function dayDial(date) {
   const labels = [0, 6, 12, 18].map(hh => { const [x, y] = pt(rOuter - w - 16, hh * 60); return el('text', { x, y: y + 3.5, 'text-anchor': 'middle', 'font-size': 9, fill: 'var(--dim)' }, String(hh)); });
   // now marker
   const nowMin = sameDay(date, new Date()) ? minsOf(new Date()) : null;
-  const marker = nowMin == null ? null : (() => { const [x1, y1] = pt(rOuter - w / 2 - 3, nowMin), [x2, y2] = pt(rOuter + w / 2 + 3, nowMin); return el('line', { x1, y1, x2, y2, stroke: 'var(--orange)', 'stroke-width': 3, 'stroke-linecap': 'round', class: 'now' }); })();
+  // now = the signature pip, a seed sitting on the ring, pointing along the day
+  const marker = nowMin == null ? null : (() => { const [x, y] = pt(rOuter, nowMin), deg = (ang(nowMin) * 180) / Math.PI; return el('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: 5, ry: 7.5, transform: `rotate(${deg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`, class: 'now pip-now' }); })();
   // the centre names the shift you are on now: last night's until it ends, then today's (beta T10-02: 03:00 mid-night said "post-night")
   const nowD = new Date(), tailLive = overnightTail && sameDay(date, nowD) && nowD < overnightTail.window.end, cur = tailLive ? overnightTail : today;
-  const centre = cur ? [el('text', { x: C, y: C - 4, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 800, fill: 'var(--text)' }, cur.code), el('text', { x: C, y: C + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, tailLive ? `until ${fmtTime(overnightTail.window.end)}` : `${fmtMin(today.shift.hours.start)}–${fmtMin(today.shift.hours.end)}`)]
-    : [el('text', { x: C, y: C + 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: 'var(--muted)' }, overnightTail ? 'post-night' : 'free')];
   const w0 = cur ? (tailLive ? overnightTail.window : shiftWindow(date, today.shift)) : null;
+  // the centre: the time now (on today's dial) and what the shift is doing — "D1 · ends in 8h 30", "N2 until 08:00", "starts in 2h"
+  const isToday = nowMin != null, left = (t) => fmtDur(Math.max(1, Math.round((t - nowD) / 60000)));
+  const line2 = cur ? (tailLive ? `${cur.code} until ${fmtTime(overnightTail.window.end)}` : !isToday ? `${fmtMin(today.shift.hours.start)}–${fmtMin(today.shift.hours.end)}` : nowD < w0.start ? `${cur.code} starts in ${left(w0.start)}` : nowD < w0.end ? `${cur.code} · ends in ${left(w0.end)}` : `${cur.code} done`)
+    : overnightTail ? 'post-night' : 'free';
+  const centre = [el('text', { x: C, y: C + 2, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 800, fill: 'var(--text)', class: 'now-t' }, isToday ? fmtTime(nowD) : (cur ? cur.code : '')),
+    el('text', { x: C, y: C + 19, 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted)' }, line2)];
   const said = !cur ? (overnightTail ? 'off after a night' : 'no shift') : nowD < w0.start ? `${cur.code} ${fmtTime(w0.start)}–${fmtTime(w0.end)}, starts in ${fmtDur(Math.round((w0.start - nowD) / 60000))}` : nowD < w0.end ? `${cur.code} until ${fmtTime(w0.end)}, ${fmtDur(Math.round((w0.end - nowD) / 60000))} left` : `${cur.code} done`;
   const svg = el('svg', { viewBox: `0 0 ${2 * C} ${2 * C}`, class: 'dial', role: 'img', 'aria-label': `Your day as a 24-hour ring: ${said}${nowMin != null ? `; now ${fmtTime(nowD)}` : ''}` }, ...paths, ...ticks, ...labels, marker, ...centre);
   return svg;

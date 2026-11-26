@@ -18,8 +18,8 @@
     "medical",
     "lifestyle"
   ],
-  "background_color": "#0e0f13",
-  "theme_color": "#0e0f13",
+  "background_color": "#121420",
+  "theme_color": "#121420",
   "shortcuts": [
     {
       "name": "Today",
@@ -102,7 +102,7 @@
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png",
+      "src": "icons/icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
