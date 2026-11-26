@@ -26,7 +26,7 @@ export const DEFAULT_RULES = {
 
 export const DEFAULT_GOALS = [
   { id: 'g-usmle', name: 'USMLE Step 1', kind: 'study', hoursPerWeek: 8, minBlock: 60, maxBlock: 180, priority: 1, color: '#ff7a1a', deadline: '' },
-  { id: 'g-german', name: 'German (Mephisto)', kind: 'study', hoursPerWeek: 5, minBlock: 30, maxBlock: 90, priority: 2, color: '#f2c14e' },
+  { id: 'g-german', name: 'German', kind: 'study', hoursPerWeek: 5, minBlock: 30, maxBlock: 90, priority: 2, color: '#f2c14e' },
   { id: 'g-yuzu', name: 'Yuzu reviews', kind: 'habit', hoursPerWeek: 3.5, minBlock: 20, maxBlock: 40, priority: 3, color: '#9ad36a', daily: true },
   { id: 'g-gym', name: 'Gym', kind: 'fitness', hoursPerWeek: 4, minBlock: 60, maxBlock: 90, priority: 4, color: '#4fb3ff' },
   { id: 'g-social', name: 'Friends / family', kind: 'social', hoursPerWeek: 4, minBlock: 90, maxBlock: 240, priority: 5, color: '#d58cff' },

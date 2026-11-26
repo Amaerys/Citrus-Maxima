@@ -16,6 +16,7 @@ const car = { app: 'autolime', title: 'Autolime', summary: 'oil change due · fa
   extra: { car: { name: 'Test Car', odo: 301234, guessed: false, health: 72, kmPerDay: 60 }, plan: { date: '2026-11-26', items: ['Engine oil', 'Oil filter'] }, trip: { name: 'Saudi loop', date: '2026-11-27', end: '2026-11-30', km: 3195 }, papers: [{ kind: 'fahas', date: '2026-12-04', days: 99 }, { kind: 'insurance', date: '2026-11-20', days: 5 }, { kind: 'istimara', date: '2027-08-01' }] } };
 const st0 = { apps: { autolime: car } }, now = new Date(2026, 10, 25, 10, 0);
 check(REG.byId('zest')?.area === 'life' && REG.byId('zest').folder === 'Food & Cooking - Zest' && REG.byId('autolime')?.folder === 'Car - Autolime', 'registry: Zest and Autolime under Life');
+check(REG.REMOVED.has('mephisto') && !REG.directory().some(a => a.apps.some(x => x.id === 'mephisto')), 'Mephisto removed from Citrus (26/11/2026)');
 check(REG.byId('mandarin').readers.includes('autolime') && REG.byId('mandarin').readers.includes('zest') && REG.byId('calamansi').readers.includes('zest'), 'registry: Zest and Autolime read Mandarin (and Calamansi once)');
 check(AL.papers(st0, now).map(p => `${p.label}:${p.days}`).join(',') === 'Insurance:-5,Fahas:9,Istimara:249', 'papers: days worked out from the date, soonest first: ' + AL.papers(st0, now).map(p => `${p.label}:${p.days}`).join(','));
 check(AL.todayLines(st0, now).join(' | ') === 'Service tomorrow: Engine oil, Oil filter | Saudi loop in 2 days | Insurance expired 5 d ago', 'Today lines: ' + AL.todayLines(st0, now).join(' | '));
@@ -34,7 +35,7 @@ check(RV.clean({ schema: 2, headline: 'x', week: { start: '2026-11-20' } }, 'x')
 const zest = { app: 'zest', title: 'Zest', summary: 'dinner: salmon bowl', updatedAt: T, today: { date: D, done: false }, actions: [{ id: 'shop', label: 'Shopping list', url: 'https://zest-food.github.io/Zest/?do=shop' }],
   extra: { meals: { today: [{ slot: 'dinner', label: 'Dinner', title: 'Salmon bowl' }], tomorrow: [] }, shopping: { open: 3, items: ['Eggs', 'Oats', 'Lentils'] }, fridge: [{ name: 'Spinach', days: 1 }], nutrition: { today: { protein: 70, fibre: 12, kcal: 1200, goal: { protein: 140, fibre: 30, kcal: 2200 } } } } };
 const cal = { app: 'calamansi', title: 'Calamansi', summary: '1 chore due', updatedAt: T, today: { date: D, done: false }, extra: { chores: [{ title: 'Laundry', late: 2, status: '2 days overdue' }], meals: { today: [{ label: 'Dinner', title: 'Old copy meal' }] }, bills: [{ title: 'Internet', due: '2026-11-28', amount: 300 }] } };
-const state = { me: null, apps: { autolime: car, zest, calamansi: cal, mandarin: { app: 'mandarin', title: 'Mandarin', summary: 'off', updatedAt: T } } };
+const state = { me: null, apps: { autolime: car, zest, calamansi: cal, mandarin: { app: 'mandarin', title: 'Mandarin', summary: 'off', updatedAt: T }, mephisto: { app: 'mephisto', title: 'Mephisto', summary: '40 words due', updatedAt: T, asks: [{ date: D, title: 'Mephisto: words', minutes: 20, slot: 'free' }] } }, metricLog: { 'mephisto:words': { [D]: { v: 3, goal: 40, label: 'Words' } } } };
 const reviews = { orange: { ...c, id: 'c', modifiedTime: '3' } };
 const browser = await chromium.launch(); const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e)));
 await ctx.route(/github\.io\//, r => r.fulfill({ status: 404, body: '' }));
@@ -59,5 +60,6 @@ check(/Weekly reviews/.test(plan) && /Pick a new squat variation/.test(plan) && 
 await p.click('nav.tabs button[data-view=apps]'); await sleep(500);
 const apps = await p.locator('#view-apps').innerText();
 check(/Zest/.test(apps) && /Autolime/.test(apps), 'Apps: Zest and Autolime listed');
+check(!/Mephisto/.test(apps) && !/Mephisto/.test(today) && !/Mephisto/.test(plan), 'Mephisto shows nowhere, even with a status and history on the device');
 check(errs.length === 0, 'no page errors ' + errs.join(' | '));
 await browser.close(); server.close(); console.log(bad ? `${bad} FAILED` : 'home ok'); process.exit(bad ? 1 : 0);

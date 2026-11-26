@@ -255,7 +255,7 @@ async function syncApps(only = null) {
   const root = S().settings.driveFolder;
   let drive = { ...(S().apps || {}) }, maps = null;
   if (only) { for (const [fileId, app] of only) { const st = await G.readStatusFile(fileId, app); if (st) drive[app] = st; } }
-  else { const r = await G.listAppStatus(root, REG.APPS.map(x => x.id)); drive = r.apps; maps = { fileToApp: r.fileToApp, folderToApp: r.folderToApp }; }
+  else { const r = await G.listAppStatus(root, REG.APPS.filter(x => !x.removed).map(x => x.id)); drive = r.apps; maps = { fileToApp: r.fileToApp, folderToApp: r.folderToApp }; }
   const local = localAppStatuses();                 // apps on this site that can't reach Drive themselves: mirror them up
   for (const [name, st] of Object.entries(local)) {
     const d = drive[name];
@@ -268,6 +268,7 @@ async function syncApps(only = null) {
       catch (e) { console.warn('mandarin shifts', e.message); if (prev) drive.mandarin = { ...drive.mandarin, _shifts: prev }; }
     } else drive.mandarin = { ...drive.mandarin, _shifts: prev };
   }
+  for (const id of REG.REMOVED) delete drive[id];   // apps removed from Citrus (Mephisto, 26/11/2026) are never kept
   store.update(s => ({ ...s, apps: drive }), { remote: false, silent: true });
   ingestApps();
   return maps;
@@ -534,8 +535,8 @@ function localAppStatuses() {
 // Drive copies merged with fresher same-device copies, all normalized
 function mergedApps() {
   const apps = {};
-  for (const [name, st] of Object.entries(S().apps || {})) { const n = normalizeStatus(st, name); if (n) apps[n.app] = n; }
-  for (const st of Object.values(localAppStatuses())) if (!apps[st.app] || st.updatedAt > apps[st.app].updatedAt) apps[st.app] = st;
+  for (const [name, st] of Object.entries(S().apps || {})) { const n = normalizeStatus(st, name); if (n && !REG.REMOVED.has(n.app)) apps[n.app] = n; }
+  for (const st of Object.values(localAppStatuses())) if (!REG.REMOVED.has(st.app) && (!apps[st.app] || st.updatedAt > apps[st.app].updatedAt)) apps[st.app] = st;
   return apps;
 }
 
@@ -1380,7 +1381,7 @@ function moveBlock(k, b, isSuggestion = false) {
 
 // Known apps: display defaults when a status file does not carry them
 // the family's names, icons and sites come from registry.js (every app in the Citrus project)
-const APP_META = Object.fromEntries(REG.APPS.filter(x => !x.noApp && x.id !== 'citrus' && x.url).map(x => [x.id, { title: x.title, icon: x.icon, logo: x.logo, color: x.color, url: x.url }]));
+const APP_META = Object.fromEntries(REG.APPS.filter(x => !x.noApp && !x.removed && x.id !== 'citrus' && x.url).map(x => [x.id, { title: x.title, icon: x.icon, logo: x.logo, color: x.color, url: x.url }]));
 const safeLogo = (u) => (/^https:/.test(safeUrl(u)) ? safeUrl(u) : '');
 function appMeta(name, st = {}) {
   const key = String(st.app || name || '').toLowerCase();
@@ -1781,7 +1782,7 @@ async function publishPlan() {
   }
   try { await G.writePlan(s.settings.driveFolder, { app: 'citrus', contract: CONTRACT, updatedAt: new Date().toISOString(), from: keyOf(from), days, blocks, mind: M.mindSummary(s, new Date(), mergedApps()), goals: planGoals(s) }); } catch (e) { console.warn('plan.json', e.message); }
 }
-function guessApp(title) { const t = String(title || '').toLowerCase(); for (const k of Object.keys(APP_META)) if (t.includes(k)) return k; if (/german|deutsch/.test(t)) return 'mephisto'; if (/gym|workout|lift/.test(t)) return 'orange'; if (/ecg|ekg/.test(t)) return 'sinus'; if (/card|review|anki/.test(t)) return 'yuzu'; return ''; }
+function guessApp(title) { const t = String(title || '').toLowerCase(); for (const k of Object.keys(APP_META)) if (t.includes(k)) return k; if (/gym|workout|lift/.test(t)) return 'orange'; if (/ecg|ekg/.test(t)) return 'sinus'; if (/card|review|anki/.test(t)) return 'yuzu'; return ''; }
 
 /** The Plan tab: a weekly cockpit (balance of rest / study / gym / social, goals, a day strip), then one card per day.
  *  Day cards sit side by side on wide screens (beta T06-25). */
@@ -1903,7 +1904,7 @@ function goalsSheet() {
   const s = S();
   const list = h('div', { class: 'gs-list' }, ...s.goals.map(g => goalRow(g)));
   const { close } = sheet([h('div', { class: 'row' }, h('h2', { class: 'grow' }, 'Goals'), h('button', { class: 'btn sm', onClick: () => { const r = goalRow({ id: store.newId('g-'), name: '', kind: 'study', hoursPerWeek: 2, minBlock: 30, maxBlock: 90, priority: s.goals.length + 1, color: '#ff7a1a' }); list.append(r); r.querySelector('[name=name]').focus(); } }, '+ Add')),
-    h('div', { class: 'small muted', style: { margin: '4px 0 10px' } }, 'Weekly budgets drive the planner. 0 h pauses a goal. Name a goal after an app (Yuzu, Mephisto…) and its Drive status steers the block length.'),
+    h('div', { class: 'small muted', style: { margin: '4px 0 10px' } }, 'Weekly budgets drive the planner. 0 h pauses a goal. Name a goal after an app (Yuzu, Orange…) and its Drive status steers the block length.'),
     list,
     h('div', { class: 'row sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => {
       let bad = 0;

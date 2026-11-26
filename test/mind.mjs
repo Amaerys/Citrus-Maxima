@@ -174,7 +174,7 @@ const rawLeak = (page) => page.evaluate(() => /\b(null|undefined|NaN|\[object Ob
   await page.click('#view-mind .m-node >> nth=0').catch(() => {}); 
   await page.keyboard.press('6').catch(() => {});
   const state = await page.evaluate(() => JSON.parse(localStorage.getItem('citrus.state.v1')));
-  check(Object.keys(state.habits).length === 6 && Object.keys(state.reflections).length === 1 && Object.keys(state.resolutions).length === 1, 'everything is in saved state');
+  check(Object.keys(state.habits).length === 5 && Object.keys(state.reflections).length === 1 && Object.keys(state.resolutions).length === 1, 'everything is in saved state');
   // search finds mind things
   await page.keyboard.press('/'); await page.fill('.search input', 'Read 24'); await sleep(200); check(/Resolution/.test(await page.locator('.search .res').innerText()), 'search finds a resolution'); await page.keyboard.press('Escape');
   // breathing

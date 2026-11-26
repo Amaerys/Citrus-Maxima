@@ -3,6 +3,8 @@
 //  1. week(): this week per app, each number against its goal, plus what needs you.
 //  2. shiftEffects(): how a number moves with your shifts (after a night / night / day / off), from the daily history.
 import { keyOf, fromKey, addDays } from './util.js';
+import { REMOVED } from './registry.js';
+const gone = (series) => REMOVED.has(series.slice(0, series.indexOf(':')));   // history of an app removed from Citrus is not shown
 
 const TITLE = { mandarin: 'Work', clementine: 'People', calamansi: 'Home', zest: 'Food', autolime: 'Car', bergamot: 'Mind', sudachi: 'Media', orange: 'Fitness', yuzu: 'Flashcards', mephisto: 'German', buffer: 'Blood gases', sinus: 'ECG', kumquat: 'Biostatistics', embergine: 'Arrest sim', bassiet: 'Step 1' };
 const LOWER_BETTER = /overdue|due|expiring|open/i;   // a goal of 0 on these means "none left" (cards due, chores overdue, food to use up)
@@ -11,7 +13,7 @@ const LOWER_BETTER = /overdue|due|expiring|open/i;   // a goal of 0 on these mea
 export function week(s, now = new Date()) {
   const log = s?.metricLog || {}, cut = keyOf(addDays(now, -8)), byApp = {};
   for (const [series, cells] of Object.entries(log)) {
-    const i = series.indexOf(':'); if (i < 1) continue;
+    const i = series.indexOf(':'); if (i < 1 || gone(series)) continue;
     const app = series.slice(0, i), key = series.slice(i + 1), d = Object.keys(cells || {}).sort().pop(); if (!d || d < cut) continue;
     const c = cells[d]; if (!c || !Number.isFinite(+c.v)) continue;
     const goal = Number.isFinite(+c.goal) ? +c.goal : 0, v = +c.v, lower = LOWER_BETTER.test(key) || (goal === 0 && LOWER_BETTER.test(c.label || ''));
@@ -37,6 +39,7 @@ export function behind(s, now = new Date()) {
 export function shiftEffects(s, kindOf, now = new Date(), days = 60) {
   const log = s?.metricLog || {}, from = keyOf(addDays(now, -days)), out = [];
   for (const [series, cells] of Object.entries(log)) {
+    if (gone(series)) continue;
     const by = {};
     for (const [d, c] of Object.entries(cells || {})) {
       if (d < from || !Number.isFinite(+c?.v)) continue;

@@ -43,7 +43,7 @@ export const APPS = [
   A('bassiet', 'Bassiet', 'Step 1 - Bassiet', 'medicine', { icon: '🧫', color: '#e07bff', url: '', blurb: 'USMLE Step 1' }),
   A('atls', 'ATLS Companion', 'Trauma - ATLS', 'medicine', { icon: '🚑', color: '#ff9f43', url: '', blurb: 'ATLS 11' }),
   A('dragonfruit', 'Dragonfruit', 'ER & OH clinic - Dragonfruit', 'medicine', { icon: '🐉', color: '#ff4f9a', url: '', blurb: 'ER and occupational health clinic' }),
-  A('mephisto', 'Mephisto', 'German - Mephisto', 'languages', { icon: '🇩🇪', color: '#c58cff', url: 'https://mephisto-deutsch.github.io/Mephisto/', blurb: 'Medical German' }),
+  A('mephisto', 'Mephisto', 'German - Mephisto', 'languages', { icon: '🇩🇪', color: '#c58cff', url: 'https://mephisto-deutsch.github.io/Mephisto/', blurb: 'Medical German', removed: true }),   // removed from Citrus by the owner (26/11/2026): not shown, not read; its Drive folder stays where it is
   A('kumquat', 'Kumquat', 'Biostatistics - Kumquat', 'science', { icon: '📊', color: '#ff6a13', url: 'https://kumquat-evidence.github.io/Kumquat/', blurb: 'Biostatistics and appraisal' }),
   A('lime', 'Lime', 'Programming - Lime', 'tech', { icon: '💻', color: '#7bd88f', url: '', blurb: 'Programming and computer science' }),
   A('yuzu', 'Yuzu', 'Flashcards - Yuzu', 'study', { icon: '🍋', color: '#f2d34b', url: 'https://yuzu-cards.github.io/Yuzu/', files: ['status.json'], blurb: 'Flashcards' }),
@@ -56,9 +56,11 @@ export const APPS = [
 for (const a of APPS) if (!a.logo && a.url) a.logo = `${a.url}icons/icon-192.png`;
 
 export const byId = (id) => APPS.find(a => a.id === id) || null;
+/** Apps the owner removed from Citrus: their folders stay in the Drive layout (nothing is deleted), but Citrus neither shows nor reads them. */
+export const REMOVED = new Set(APPS.filter(a => a.removed).map(a => a.id));
 /** Apps (not shared folders) for the Apps tab, grouped by area in layout order. */
 export function directory() {
-  return AREAS.filter(a => a.id !== 'archive').map(a => ({ ...a, apps: APPS.filter(x => x.area === a.id && !x.noApp) })).filter(a => a.apps.length);
+  return AREAS.filter(a => a.id !== 'archive').map(a => ({ ...a, apps: APPS.filter(x => x.area === a.id && !x.noApp && !x.removed) })).filter(a => a.apps.length);
 }
 /** The folder path under Citrus/ an app's folder moves to. */
 export function targetPath(app) {
@@ -73,7 +75,7 @@ export const findsByTag = (st) => !!(st && st.drive && (st.drive.byTag === true 
  * except for '*' folders, where every app that has ever reported must be ready.
  */
 export function readyToMove(app, apps = {}) {
-  const ok = (id) => id === 'citrus' || id === 'claude' || findsByTag(apps[id]);
+  const ok = (id) => id === 'citrus' || id === 'claude' || REMOVED.has(id) || findsByTag(apps[id]);   // a removed app is no longer waited for (Mephisto finds by tag since 13.10)
   const owner = app.owner || app.id, o = byId(owner);
   if (o && !o.noApp && !ok(owner)) return { ok: false, waiting: [owner] };
   const readers = app.readers.includes('*') ? Object.keys(apps).filter(id => byId(id) && !byId(id).noApp) : app.readers.filter(id => apps[id]);
