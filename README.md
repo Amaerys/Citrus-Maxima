@@ -25,6 +25,9 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.7.4 (23/12/2026)
+- An app's shortcuts show the drawing the app names for them (`icon` in `status.json › actions`, contract section 6); an unknown name is a plain dot, never a word.
+
 ## 3.7.3 (23/12/2026)
 - The journal is written and read in the app's own font; the book face is a switch (Mind › More) and starts off. The chosen mood or energy has a soft tint and a ring.
 

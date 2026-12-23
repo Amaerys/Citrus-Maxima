@@ -14,7 +14,7 @@ import { dial } from './dial.js';
 import { firstFree } from './planner.js';
 import { appLogo } from './logo.js';
 import { card, title, btn, chip, sheet, openApp } from './ui.js';
-import { ico } from './icons.js';
+import { ico, withArt } from './icons.js';
 import { onHold, onSwipe } from './hold.js';
 import { arrange, arrangeBtn } from './cards.js';
 import { boxBar, trayCard } from './ui-box.js';
@@ -60,7 +60,7 @@ function appsCard(now) {
   return card({ class: 'apps-now' }, title('From your apps', btn('All apps', () => document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'apps' })), 'sm ghost')), ...show.map(({ a, st, info, date }) => {
     const m = SS.meta(a.id, st), lines = a.id === 'mandarin' ? st.pending : info.lines, first = date ? `${date.title} ${inDays(date.date, now)}` : lines[0], on = openRow === a.id, rest = date ? lines : lines.slice(1);
     return h('div', { class: `an ${on ? 'on' : ''}`, style: { '--c': m.color } }, h('button', { type: 'button', class: 'an-row', 'aria-expanded': String(on), onClick: () => { openRow = on ? '' : a.id; document.dispatchEvent(new Event('citrus:render')); } }, appLogo(m, 28), h('span', { class: 'grow' }, h('b', {}, m.name), h('span', { class: 'an-t' }, first)), ico(on ? 'up' : 'down', 18)),
-      on ? h('div', { class: 'an-more' }, rest.length ? h('ul', { class: 'lines' }, ...rest.map((l) => h('li', {}, l))) : null, h('div', { class: 'row wrap' }, btn(`Open ${m.name}`, () => openApp(a.id), 'sm primary'), ...(st.actions || []).slice(0, 4).map((x) => btn(x.label, () => openApp(a.id, x.url), 'sm')))) : null);
+      on ? h('div', { class: 'an-more' }, rest.length ? h('ul', { class: 'lines' }, ...rest.map((l) => h('li', {}, l))) : null, h('div', { class: 'row wrap' }, btn(`Open ${m.name}`, () => openApp(a.id), 'sm primary'), ...(st.actions || []).slice(0, 4).map((x) => btn(withArt(x.icon, x.label), () => openApp(a.id, x.url), 'sm')))) : null);
   }));
 }
 const datesNear = (id, now) => DT.upcoming(rt.statuses, now).find((d) => d.app === id && d.date <= keyOf(addDays(now, 3)));

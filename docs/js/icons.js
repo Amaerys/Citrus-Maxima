@@ -15,3 +15,5 @@ export const ico = (name, size = 20) => (P[name] ? svg('svg', { viewBox: '0 0 24
 /** A picture of the Seventies print (seventies.js), by its name or by an emoji saved in your data: the data keeps the emoji, the screen shows the
  *  drawing, and one that nothing stands for becomes a plain dot. With a label it speaks to a screen reader; beside words it is decoration. */
 export function art(x, size = 24, label = '') { const t = document.createElement('template'); t.innerHTML = signSvg(x || 'dot', { size, label }); return t.content.firstChild; }
+/** A button's words with the drawing its app named for it (contract, section 6); an unknown name is a plain dot, no name is no drawing. */
+export const withArt = (icon, label) => (icon ? [art(icon === 'plan' ? 'compass' : icon, 18), label] : label);   // 'plan' would be an empty box there

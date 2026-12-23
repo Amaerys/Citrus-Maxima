@@ -7,6 +7,7 @@ import * as SS from './status.js';
 import { familyApps } from './registry.js';
 import { pomelo, appLogo } from './logo.js';
 import { card, btn, chip, openApp } from './ui.js';
+import { withArt } from './icons.js';
 import { folds, chosen, arrangeBtn } from './cards.js';
 import { inboxCard } from './ui-today.js';
 
@@ -43,7 +44,7 @@ function detail(id) {
   return h('div', { class: 'ap-in' },
     info.lines.length ? h('ul', { class: 'lines' }, ...info.lines.map((l) => h('li', {}, l))) : st.summary && id !== 'mandarin' ? h('p', { class: 'small' }, st.summary) : null,
     st.pending?.length ? part('Waiting on you', h('div', { class: 'chips' }, ...st.pending.map((p) => chip(p, 'soft')))) : null,
-    st.actions?.length ? part('Jump straight in', h('div', { class: 'row wrap' }, ...st.actions.map((x) => btn(`${x.label}${x.minutes ? ` · ${x.minutes} min` : ''}`, () => openApp(id, x.url), 'sm')))) : null,
+    st.actions?.length ? part('Jump straight in', h('div', { class: 'row wrap' }, ...st.actions.map((x) => btn(withArt(x.icon, `${x.label}${x.minutes ? ` · ${x.minutes} min` : ''}`), () => openApp(id, x.url), 'sm')))) : null,
     st.asks?.length ? part('Asking for time', ...st.asks.slice(0, 5).map((x) => h('div', { class: 'small' }, `${x.date.slice(8)}/${x.date.slice(5, 7)} · ${x.title} · ${x.minutes} min`))) : null,
     nums.length ? part('Numbers', h('div', { class: 'chips' }, ...nums.map((x) => chip(`${x.label} ${Math.round(x.value * 10) / 10}${x.unit && x.unit.length < 5 ? ` ${x.unit}` : ''}`)))) : null,
     SS.also(st) ? h('div', {}, h('a', { class: 'small', href: SS.also(st).url, target: '_blank', rel: 'noopener' }, SS.also(st).label)) : null,
