@@ -1,120 +1,23 @@
 {
-  "id": "./",
   "name": "Citrus Maxima",
   "short_name": "Citrus",
-  "description": "Personal scheduler, rota viewer and mind: tasks, habits, objectives, reflection, and the hub for your apps.",
-  "start_url": "./index.html",
+  "description": "The hub of your apps: today, your plan around your shifts, and every app at a glance.",
+  "id": "/",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
-  "orientation": "any",
-  "lang": "en",
-  "dir": "ltr",
-  "categories": [
-    "productivity",
-    "medical",
-    "lifestyle"
-  ],
   "background_color": "#121420",
   "theme_color": "#121420",
-  "shortcuts": [
-    {
-      "name": "Today",
-      "short_name": "Today",
-      "url": "./index.html#today",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Work",
-      "short_name": "Work",
-      "url": "./index.html#rota",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Plan",
-      "short_name": "Plan",
-      "url": "./index.html#plan",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Mind",
-      "short_name": "Mind",
-      "url": "./index.html#mind",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Apps",
-      "short_name": "Apps",
-      "url": "./index.html#apps",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    }
-  ],
+  "orientation": "any",
   "icons": [
-    {
-      "src": "icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "share_target": {
-    "action": "./index.html",
-    "method": "GET",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url"
-    }
-  }
+  "shortcuts": [
+    { "name": "Today", "url": "./?do=today", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Plan", "url": "./?do=plan", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Apps", "url": "./?do=apps", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
 }
