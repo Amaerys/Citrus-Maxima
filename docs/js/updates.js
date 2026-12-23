@@ -24,7 +24,8 @@ export async function startUpdates({ opened = false } = {}) {
   reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') ready(); }); }); ready();
   reg.update().catch(() => {});   // ask at every start: a browser puts its own look off for minutes when the app is opened often
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { if (waiting() && !busy()) go(); return; }
+    // also fires on the way to another page, which would lose its files half way: only go when the app is still in the background a moment later
+    if (document.visibilityState === 'hidden') { setTimeout(() => { if (document.visibilityState === 'hidden' && waiting() && !busy()) go(); }, 1200); return; }
     if (Date.now() - last > 1800000) { last = Date.now(); reg.update().catch(() => {}); }   // left open for hours: look again
   });
 }

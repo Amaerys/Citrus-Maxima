@@ -24,7 +24,7 @@ import { shiftNote } from './mind/write-ui.js';
 import { familyApps } from './registry.js';
 import { card, title, btn, sheet, openApp } from './ui.js';
 import { appLogo } from './logo.js';
-import { ico } from './icons.js';
+import { ico, art } from './icons.js';
 import { hint } from './hint.js';
 import { typedSheet } from './ui-road.js';
 
@@ -99,13 +99,15 @@ function dayRow(k) {
 
 // ── the sheet
 let shut = null; const DRAFT = 'citrus.box.draft';
-const EX = ['fuel 80, coffee with Sam 45', 'finished chapter 3', 'buy milk, eggs and rice', 'dentist tomorrow 5pm', 'der Befund = finding', 'friday'];
+const EX = ['fuel 80, coffee with Sam 45', 'finished chapter 3', 'buy milk, eggs and rice', 'dentist tomorrow 5pm', 'der Befund = finding', 'shift: busy, good team', 'friday'];
 export function openBox(text = '') {
   if (shut) return; const old = document.getElementById('toast'); if (old) old.className = ''; let parts = [], hits = [], list = null, k = null, edit = -1, all = false, timer = 0, changed = new Map();
   try { text ||= sessionStorage.getItem(DRAFT) || ''; } catch { /* private */ }
   const inp = h('textarea', { class: 'inp bx-in', rows: 1, value: text, placeholder: 'Type or search anything', 'aria-label': 'Type or search anything', enterkeyhint: 'done', autocapitalize: 'none' }), out = h('div', { class: 'bx-out', 'aria-live': 'polite' });
   const grow = () => { inp.style.height = 'auto'; inp.style.height = `${Math.min(200, inp.scrollHeight + 2)}px`; };
   const understand = () => { const q = inp.value.trim(); try { sessionStorage.setItem(DRAFT, inp.value); } catch { /* private */ } const kn = known(); parts = q ? P.parse(q, kn).map((x) => changed.get(x.raw) || x) : []; list ||= rows(); hits = q ? F.search(list, q.replace(/[?!]+$/, ''), { limit: all ? 60 : 24 }) : []; k = q ? F.dayIn(q) : ''; };
+  const fresh = () => { if (!shut) return; list = null; if (edit < 0) { understand(); paint(); } };   // an app's names arrived while the box is open
+  document.addEventListener('citrus:index', fresh);
   const save = (l = parts) => {
     if (!l.length) return; const undo = keep(l), wait = [...new Set(l.filter((x) => x.to !== 'citrus' && !O.accepts(rt.statuses, x.to, x.type)).map((x) => nameOf(x.to)))]; done();
     document.dispatchEvent(new Event('citrus:render')); if (G.isSignedIn()) syncAll({ light: true }).catch(() => {});
@@ -115,7 +117,7 @@ export function openBox(text = '') {
   const row = (x, i) => {
     const w = P.say(x), can = x.to === 'citrus' || O.accepts(rt.statuses, x.to, x.type), when = x.date && (x.date !== keyOf(new Date()) || x.time) ? `${relDay(x.date)}${x.time ? ` ${x.time}` : ''}` : '';
     return h('div', { class: `bx-part ${edit === i ? 'on' : ''}` }, h('button', { type: 'button', class: 'bx-row', 'aria-expanded': String(edit === i), 'aria-label': `${w.label}: ${w.text}. Change`, onClick: () => { edit = edit === i ? -1 : i; paint(); } }, mark(x.to, x.type), h('span', { class: 'grow' }, h('span', { class: 'tiny dim' }, [x.to === 'citrus' ? '' : nameOf(x.to), w.label, when].filter(Boolean).join(' · ')), h('span', { class: 'bx-t' }, w.text)), can ? null : h('span', { class: 'tiny dim' }, 'waits'), ico(edit === i ? 'up' : 'down', 18)),
-      edit === i ? h('div', { class: 'bx-edit' }, h('div', { class: 'tiny dim' }, 'Save it as'), h('div', { class: 'chips' }, ...P.others(x).map((o) => h('button', { type: 'button', class: 'chip bx-as', onClick: () => change(i, P.as(x, o.to, o.type, known())) }, o.label))),
+      edit === i ? h('div', { class: 'bx-edit' }, x.type === 'shift-note' ? h('div', { class: 'field bx-mood' }, h('span', {}, 'How was it?'), h('div', { class: 'row', role: 'group', 'aria-label': 'How was it?' }, ...J.MOODS.map((m, j) => h('button', { type: 'button', class: `bx-m ${x.data.mood === j + 1 ? 'on' : ''}`, 'aria-pressed': String(x.data.mood === j + 1), 'aria-label': J.MOOD_WORDS[j], title: J.MOOD_WORDS[j], onClick: () => change(i, { ...x, data: { ...x.data, mood: x.data.mood === j + 1 ? undefined : j + 1 } }) }, art(m, 30))))) : null, h('div', { class: 'tiny dim' }, 'Save it as'), h('div', { class: 'chips' }, ...P.others(x).map((o) => h('button', { type: 'button', class: 'chip bx-as', onClick: () => change(i, P.as(x, o.to, o.type, known())) }, o.label))),
         h('div', { class: 'row wrap bx-f' }, h('label', { class: 'field' }, h('span', {}, x.type === 'task' ? 'Due' : 'Day'), h('input', { class: 'inp', type: 'date', value: x.date || '', onChange: (e) => change(i, { ...x, date: e.target.value }) })),
           x.type === 'plan' ? h('label', { class: 'field' }, h('span', {}, 'Time'), h('input', { class: 'inp', type: 'time', value: x.time || '18:00', onChange: (e) => change(i, { ...x, time: e.target.value }) })) : null,
           'sar' in x.data || ['spent', 'fuel', 'bill-paid', 'service'].includes(x.type) ? h('label', { class: 'field' }, h('span', {}, 'SAR'), h('input', { class: 'inp', type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: x.data.sar ?? '', onChange: (e) => change(i, { ...x, data: { ...x.data, sar: +e.target.value || undefined } }) })) : null,
@@ -134,7 +136,7 @@ export function openBox(text = '') {
   inp.addEventListener('input', () => { grow(); clearTimeout(timer); timer = setTimeout(() => { edit = -1; all = false; understand(); paint(); }, 90); });
   inp.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return; e.preventDefault(); clearTimeout(timer); understand(); paint(); const sure = parts.some((x) => x.sure >= 0.7); if (k) return; if (e.ctrlKey || e.metaKey || sure || (!hits.length && parts.length)) save(); else out.querySelector('.bx-hit')?.focus(); });
   const mic = micButton(inp, CZ.custom(MS.get()).journal.voice);
-  const close = sheet('One box', [h('div', { class: 'bx-top' }, inp, mic, hint('What the box does', () => ['Type what happened, what you need or what you are looking for, several things in one line if you like. You see what Citrus understood before anything is saved, and a tap on a line changes it.', 'Each thing goes to its own app. An app that cannot take it by itself yet leaves it on Today, with a button to its form.'])), out], { onClose: () => { shut = null; clearTimeout(timer); } });
+  const close = sheet('One box', [h('div', { class: 'bx-top' }, inp, mic, hint('What the box does', () => ['Type what happened, what you need or what you are looking for, several things in one line if you like. You see what Citrus understood before anything is saved, and a tap on a line changes it.', 'Each thing goes to its own app. An app that cannot take it by itself yet leaves it on Today, with a button to its form.'])), out], { onClose: () => { shut = null; clearTimeout(timer); document.removeEventListener('citrus:index', fresh); } });
   shut = close; understand(); paint(); requestAnimationFrame(() => { grow(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); });
 }
 export const boxOpen = () => !!shut;

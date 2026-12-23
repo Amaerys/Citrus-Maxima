@@ -3,6 +3,17 @@ const open = require('./open.cjs'); let bad = 0, n = 0; const ok = (c, l) => { i
 const type = async (p, t) => { await p.locator('.bx-in').fill(t); await p.waitForTimeout(250); }, state = (p) => p.evaluate(() => ({ box: Object.values(window.__citrus.rt.more.maps.box), money: Object.values(window.__citrus.rt.more.maps.money), mind: window.__citrus.MIND.S(), blocks: Object.values(window.__citrus.rt.s.blocks) }));
 const sheets = (p) => p.locator('.scrim').count();
 const runs = {
+  async opus() {
+    const a = await open({ at: '2026-12-23T02:05:00+03:00' }), p = a.page;
+    a.w.setStatus('mandarin', (s) => { s.extra = { ...(s.extra || {}), outbox: { contract: 1, accepts: ['shift-note'], taken: {} } }; }); await a.sync(); await p.keyboard.press('/');
+    await type(p, 'shift: busy, good team'); ok(!/waits/.test(await p.locator('.bx-part').innerText()), 'Opus takes a shift note by itself'); await p.locator('.bx-row').click(); const f = p.locator('.bx-m');
+    ok(await f.count() === 5 && (await f.nth(3).boundingBox()).width >= 44, 'five flowers, big enough'); await f.nth(3).click(); ok(await f.nth(3).getAttribute('aria-pressed') === 'true', 'one is chosen'); await f.nth(3).click(); ok(await f.nth(3).getAttribute('aria-pressed') === 'false', 'and taken off'); await f.nth(3).click(); await p.locator('.bx-go').click();
+    let x = (await state(p)).box[0]; ok(x.type === 'shift-note' && x.data.mood === 4 && x.time === '02:05' && x.date === '2026-12-23', 'saved with the mood and the hour');
+    await a.sync(); { const l = a.w.read('outbox.json')?.items || []; ok(l.length === 1 && l[0].data.mood === 4 && l[0].time === '02:05', 'it is in the file for Opus'); }
+    a.w.setStatus('mandarin', (s) => { s.extra.outbox.taken[x.id] = { s: 'ask', why: 'Two shifts touch that day' }; }); await a.sync(); await p.keyboard.press('1'); const tr = await p.locator('.tray').innerText().catch(() => ''); ok(/Two shifts touch that day/.test(tr) && /Choose there/.test(tr), 'its question stands on Today');
+    await p.evaluate(() => { window.__went = []; window.open = (u) => { window.__went.push(String(u)); return { focus() {} }; }; }); await p.locator('.tray .btn', { hasText: 'Choose there' }).click(); await p.waitForTimeout(200); const u = await p.evaluate(() => window.__went?.[0] || location.href).catch(() => p.url()); ok(u.includes(`do=open&id=cx-${x.id}`), `and opens there: ${u}`);
+    ok(!a.errors.length, `no errors: ${a.errors}`); await a.close();
+  },
   async box() {
     const a = await open({ at: '2026-12-23T19:37:00+03:00' }), p = a.page;
     a.w.setStatus('autolime', (s) => { s.extra = { ...(s.extra || {}), outbox: { contract: 1, accepts: ['fuel'], taken: {} } }; }); await a.sync();
@@ -21,6 +32,7 @@ const runs = {
   async search() {
     const a = await open({ at: '2026-12-25T11:00:00+03:00', rich: true }), p = a.page;
     await p.keyboard.press('3'); await p.locator('.bx-fab').click(); await type(p, 'rana'); ok(/Rana/.test(await p.locator('.bx-hit').first().innerText()), 'a person from another app'); ok(await p.locator('.bx-found').evaluate((e) => !e.previousElementSibling?.matches('.bx-save')), 'what was found stands first when nothing clear was typed');
+    await type(p, 'zanzibar'); ok(await p.locator('.bx-hit').count() === 0, 'a name nobody has'); await p.evaluate(() => { const { rt } = window.__citrus; rt.index = { ...rt.index, clementine: { ...rt.index.clementine, rows: [...rt.index.clementine.rows, { k: 'person', id: 'zz', t: 'Zanzibar Test' }] } }; document.dispatchEvent(new Event('citrus:index')); }); ok(await p.locator('.bx-hit').count() === 1, 'names that arrive while the box is open are found at once');
     await type(p, 'friday'); ok(await p.locator('.bx-day').count() === 1, 'a day shows that day'); await type(p, 'bank'); ok(/Call the bank/.test(await p.locator('.bx-found').innerText()), 'a task of Mind'); await p.locator('.bx-hit', { hasText: 'Call the bank' }).first().click(); await p.waitForTimeout(200); ok(await p.locator('.sheet-bg').count() === 1, 'and it opens');
     await p.keyboard.press('Escape'); await a.ctx.setOffline(true); await p.keyboard.press('/'); await type(p, 'lentil'); ok(/Lentil/i.test(await p.locator('.bx-found').innerText()), 'offline too'); await a.ctx.setOffline(false); ok(!a.errors.length, a.errors.join(' | ')); await a.close();
     const b = await open({ at: '2026-12-25T11:00:00+03:00', url: '/?title=Paper%20Moon&url=https%3A%2F%2Fexample.com%2Fx' }); await b.page.locator('.bx-in').waitFor(); ok(/Paper Moon https:\/\/example\.com\/x/.test(await b.page.locator('.bx-in').inputValue()), 'something shared to Citrus lands in the box'); await b.close();

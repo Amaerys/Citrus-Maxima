@@ -168,7 +168,7 @@ async function readIndex() {
   await pool(FI.INDEXED, 2, async (id) => {
     const stamp = rt.statuses[id]?._modified || ''; if (!stamp || rt.index[id]?.file === stamp) return;
     const r = await BK.readApp(G, { id, how: 'state' }).catch((e) => { if (e.auth) throw e; return null; }); if (!r?.data) return;
-    const next = { ...rt.index, [id]: { file: stamp, rows: FI.rows(id, r.data) } }; rt.index = next; ST.cacheSet('index', next);
+    const next = { ...rt.index, [id]: { file: stamp, rows: FI.rows(id, r.data) } }; rt.index = next; ST.cacheSet('index', next); globalThis.document?.dispatchEvent(new Event('citrus:index'));
   });
 }
 /** Bring in the old Citrus's goals and accepted blocks once (its plan.json in the same folder), or start from the defaults. */

@@ -25,6 +25,12 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.7.5 (23/12/2026)
+- Shift notes from the box go into Opus 2.29 by themselves: typed today they carry the hour, so a note after midnight lands on the night that is running; a tap on the line adds how it was (the five flowers). A note Opus asks about opens right at its question. `test/opus.mjs` runs both apps' code against each other.
+- Something you took back or set aside in another app is closed in Citrus too and no longer comes back to Today.
+- The search finds an app's names that arrive while the box is already open.
+- An update lets itself in only when Citrus is still in the background a moment later, so no page opens without its styles.
+
 ## 3.7.4 (23/12/2026)
 - An app's shortcuts show the drawing the app names for them (`icon` in `status.json › actions`, contract section 6); an unknown name is a plain dot, never a word.
 

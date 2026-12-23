@@ -305,6 +305,7 @@ html[data-ui="arcade"] .bx-fab, html[data-ui="arcade"] .bx-bar { border-radius: 
 .bx-row .grow > *, .bx-hit .grow > * { display: block; } .bx-t { font-weight: 700; overflow-wrap: anywhere; } .bx-hit:hover, .bx-hit:focus-visible, .menu-row:hover { background: var(--card2); }
 .bx-ic { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: color-mix(in srgb, var(--orange) 20%, var(--card2)); color: var(--orange); }
 .bx-edit { padding: 2px 12px 12px; } .bx-as { min-height: 36px; padding: 6px 13px; cursor: pointer; color: var(--text); } .bx-as:hover { border-color: var(--orange); } .bx-f { align-items: flex-end; margin-top: 4px; } .bx-f .field { margin: 6px 0 0; }
+.bx-mood { flex-basis: 100%; } .bx-mood .row { gap: 4px; } .bx-m { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; } .bx-m.on { background: color-mix(in srgb, var(--orange) 20%, transparent); box-shadow: inset 0 0 0 2px var(--orange); }
 .bx-go { width: 100%; min-height: 48px; margin-top: 4px; } .bx-day { padding: 12px 14px; margin-top: 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--seg5) 14%, var(--card2)); }
 .bx-w { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); } .bx-w:first-of-type { border-top: 0; } .bx-w .grow { min-width: 150px; }
 /* cards that fold, the apps in one card */
