@@ -10,7 +10,7 @@ A static app with no server and no build step: `docs/` is the site. Data lives i
 
 1. Edit the files in `docs/`.
 2. Raise the version in **both** `docs/js/version.js` and `docs/sw.js`, or devices keep the old files.
-3. Run `TZ=Asia/Riyadh node test/unit.mjs` and `node test/mind.mjs`. `node test/e2e.cjs` walks the whole app and needs Playwright.
+3. Run `TZ=Asia/Riyadh node test/unit.mjs`, `node test/mind.mjs`, `node test/backup.mjs`. `node test/e2e.cjs` walks the whole app and needs Playwright. How the app is put together and what must never change: `CLAUDE.md`.
 4. Push to main.
 
 - `docs/js/registry.js`: every app of the family, with its name, address, colour and Drive folder. A renamed app keeps its old internal id there, because its Drive folder is found by it.
@@ -24,6 +24,12 @@ One Google client serves every app. It needs `https://citrus.citrusgrove.dev` un
 Version 2 (rota parser, team, career and their tests) is in the history, at commit 91aa160.
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
+
+## 3.4.0 (23/12/2026)
+- **One backup of all your apps** (`js/backup.js`, `js/ui-backup.js`): Settings, one button, one dated file on Drive with the data of nine apps; once a week by itself. Look inside, restore Citrus here, or open the other app's own preview (`?do=restore&file=<Drive id>`). Nothing is replaced before you choose, and it says when the app holds something newer. Not in it: Dragonfruit, Yuzu (it has its own), photos and PDFs.
+- **Your year** (`js/year.js`, `js/ui-year.js`): Plan > Year, twelve rows from what the apps share: shifts, German, workouts, meals, people, journal. `status.json > extra.months` in the apps.
+- Google renews by itself (`js/quiet.js`). When it cannot, a small Reconnect in the top bar; the banner only after a day without a sync.
+- Your places by the name Opus shows on the dial and in Plan, not the rota's codes. One suggestion left today shows once, not twice.
 
 ## 3.2.0 (23/12/2026)
 - `js/dates.js`: each app may list deadlines in `status.json › dates` ({ id, title, date, kind, lead, url }). Asked once, Citrus keeps them on the "Citrus" calendar (`extendedProperties.private.citrusDate`). An app that lists none (an older version) or stops reporting loses nothing; `knownTo` in Opus's shifts.json is optional too.

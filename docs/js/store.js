@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS = {
   notify: true,
   briefAt: 60,                     // morning brief this many minutes before a shift (or 08:00 off days)
   organise: true,
+  weeklyBackup: true,              // one file of every app on Drive, once a week
 };
 export const DEFAULT_GOALS = [
   { id: 'g-german', name: 'German (Yuzu)', area: 'study', hoursPerWeek: 8, app: 'yuzu', color: '#c58cff', minBlock: 20, maxBlock: 90 },
@@ -69,8 +70,8 @@ export function prune(s, now = Date.now()) {
   const o = normalize(s), cutT = now - 60 * 864e5, cutB = new Date(now - 120 * 864e5).toISOString().slice(0, 10);
   for (const [k, u] of Object.entries(o.tomb)) if (u < cutT) delete o.tomb[k];
   for (const [k, b] of Object.entries(o.blocks)) if (b.date < cutB) delete o.blocks[k];
-  const cutL = new Date(now - 200 * 864e5).toISOString().slice(0, 10);
-  for (const cells of Object.values(o.metricLog)) for (const d of Object.keys(cells)) if (d < cutL) delete cells[d];
+  const cut = (days) => new Date(now - days * 864e5).toISOString().slice(0, 10), cutL = cut(200), cutM = cut(800);   // minutes of German feed the year page: two years of them stay
+  for (const [series, cells] of Object.entries(o.metricLog)) for (const d of Object.keys(cells)) if (d < (/minutes$/.test(series) ? cutM : cutL)) delete cells[d];
   return o;
 }
 

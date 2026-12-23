@@ -14,6 +14,8 @@ import { familyApps } from './registry.js';
 import { plan } from './planner.js';
 import { addDays, startOfDay } from './util.js';
 import * as MSY from './mind-sync.js';
+import * as BK from './backup.js';
+import { VERSION } from './version.js';
 import * as MS from './mind/store.js';
 import * as M from './mind/mind.js';
 import * as FEED from './mind/feed.js';
@@ -122,6 +124,8 @@ export async function syncAll({ manual = false, light = false } = {}) {
       await step('alarms', () => MSY.syncReminders(G));
       if (MSY.isDirty()) await step('mind', () => MSY.syncMind(G, rt.citrusFolder, rt.files));
       if (ST.setting(rt.s, 'organise') && Date.now() - rt.organisedAt > 20 * 3600000 && !light) await step('organise', async () => { const r = await organise(G, rt.statuses); setCache('organiseReport', { ...r, map: undefined, at: Date.now() }); setCache('organisedAt', Date.now()); });
+      // once a week, by itself: one dated file with every app in it. Looked at once a day; any device's backup counts
+      if (!light && ST.setting(rt.s, 'weeklyBackup') !== false && Date.now() - ST.cacheGet('backupLook', 0) > 20 * 3600000) await step('weekly backup', async () => { ST.cacheSet('backupLook', Date.now()); const [last] = await backupList(); if (!last || Date.now() - +new Date(`${last.date}T${last.time}`) > 7 * 864e5) await backupNow(); });
       ST.cacheSet('files', rt.files); setCache('lastSync', Date.now());
       return { ok: true, problems: rt.problems };
     } finally { rt.syncing = false; notify(); }
@@ -137,6 +141,14 @@ async function importOld() {
   for (const m of ['goals', 'aims', 'resolutions', 'blocks']) for (const r of got[m]) if (!s[m][r.id] && !s.tomb[r.id]) s = ST.put(s, m, r);
   if (!ST.live(s, 'goals').length) for (const g of ST.DEFAULT_GOALS) s = ST.put(s, 'goals', g);
   rt.s = { ...s, imported: Date.now() }; ST.save(rt.s); rt.dirty = true; notify();
+}
+export const backupList = () => (rt.citrusFolder ? BK.listBackups(G, rt.citrusFolder) : Promise.resolve([]));
+/** One dated file of every app on Drive (backup.js). say(name): what is being read. → { file, name, backup } */
+export async function backupNow(say) {
+  if (!G.isSignedIn()) throw new Error(G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in with Google first.');
+  if (!rt.citrusFolder) rt.citrusFolder = await G.tagged('citrus'); if (!rt.citrusFolder) throw new Error('Sync once first.');
+  const backup = await BK.collect(G, { citrus: ST.normalize(rt.s), mind: MSY.strip(MS.get()) }, { version: VERSION, say });
+  return { ...(await BK.store(G, rt.citrusFolder, backup)), backup };
 }
 export async function organiseNow() { const r = await organise(G, rt.statuses); G.forgetTags(); setCache('organiseReport', { ...r, map: undefined, at: Date.now() }); setCache('organisedAt', Date.now()); notify(); return r; }
 export { notify };

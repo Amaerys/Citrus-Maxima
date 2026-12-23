@@ -102,6 +102,7 @@ export function todayPlanCard(now) {
   const k = keyOf(now), day = suggestions(1, now).days[k]; const sug = day?.blocks || [];
   const acc = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped').sort((a, b) => a.start - b.start);
   if (!sug.length && !acc.length) return null;
+  if (sug.length === 1 && !acc.length && sug[0].end > now.getHours() * 60 + now.getMinutes()) return null;   // the one thing left is already on the dial's card, with its Accept
   return card({ class: 'plan-today' }, title('Plan for today', sug.length > 1 ? btn(`Accept all ${sug.length}`, () => { for (const b of sug) acceptBlock(b); toast('Today is planned'); }, 'sm') : null),
     day?.note ? h('div', { class: 'tiny dim' }, day.note) : null,
     ...acc.map((b) => h('div', { class: 'blk', style: { '--c': colorOf(b) } }, h('span', { class: 't' }, `${hm(b.start)}–${hm(b.end)}`), h('span', { class: 'grow' }, b.title), b.status === 'done' ? chip('done ✓', 'ok') : btn('Done', () => update((s) => ST.put(s, 'blocks', { ...b, status: 'done' })), 'sm ghost'))),

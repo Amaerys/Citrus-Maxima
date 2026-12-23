@@ -35,6 +35,7 @@ function topbar() {
     h('div', { class: 'brand', html: pomelo({ cut: 'var(--bg)' }) + '<span class="brand-t">Citrus Maxima</span>' }),
     h('span', { class: `sync ${syncing ? 'busy' : signed ? 'on' : ''}`, title: syncing ? 'Syncing' : signed ? 'Signed in' : 'Not signed in' }),
     h('span', { class: 'grow' }),
+    smallReconnect() ? h('button', { class: 'btn sm ghost', type: 'button', onClick: reconnect }, 'Reconnect') : null,
     h('button', { class: 'btn ghost icon', type: 'button', 'aria-label': 'Sync now', title: 'Sync (r)', onClick: () => manualSync() }, h('span', { html: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>' })));
   return bar;
 }
@@ -43,10 +44,13 @@ function tabs() {
     ...TABS.map(([id, l]) => h('button', { type: 'button', class: view.tab === id ? 'active' : '', 'data-view': id, 'aria-current': view.tab === id ? 'page' : null, onClick: () => go(id) }, h('span', { class: 'ti', html: ICONS[id] }), h('span', {}, l))),
     h('div', { class: 'rail-foot tiny dim' }, '1–5 tabs · r sync · w write · / search'));
 }
+/** Signed in before and synced within a day: a small Reconnect in the top bar is enough. The banner is for "not for a day" and "never". */
+const smallReconnect = () => G.wasSignedIn() && !G.isSignedIn() && !G.quietBusy() && !rt.syncing && navigator.onLine !== false && Date.now() - rt.lastSync < 864e5;
+const reconnect = () => G.signIn().then(() => manualSync()).catch((e) => { toast(e.message); if (/closed|popup/i.test(e.message)) G.signInRedirect(); });
 function banner() {
-  if (G.isSignedIn()) return null;
+  if (G.isSignedIn() || G.quietBusy() || smallReconnect()) return null;
   return h('div', { class: 'banner' }, h('span', { class: 'grow' }, G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in with Google to bring in your apps, shifts and plan.'),
-    h('button', { class: 'btn sm primary', type: 'button', onClick: () => G.signIn().then(() => manualSync()).catch((e) => { toast(e.message); if (/closed|popup/i.test(e.message)) G.signInRedirect(); }) }, G.wasSignedIn() ? 'Reconnect' : 'Sign in'));
+    h('button', { class: 'btn sm primary', type: 'button', onClick: reconnect }, G.wasSignedIn() ? 'Reconnect' : 'Sign in'));
 }
 function body() {
   const now = new Date(), rr = () => render();
@@ -67,7 +71,9 @@ export function render() {
     const keep = mindCtx.refocus || (act?.matches?.('#app .cap-in, #app .nc-in, #app .nt-search, #app .tk-filter') ? ['.cap-in', '.nc-in', '.nt-search', '.tk-filter'].find((c) => act.matches(c)) : null), caret = act?.selectionStart ?? null;
     mindCtx.refocus = null;
     const app = document.getElementById('app');
+    const nameOf = (d) => d.querySelector('summary')?.textContent || '', openOnes = new Set([...app.querySelectorAll('details[open]')].map(nameOf));   // a sync that ends must not fold what you just opened
     app.replaceChildren(...[topbar(), banner(), h('main', { id: 'main', class: wide() ? 'is-wide' : '' }, body()), tabs()].filter(Boolean));
+    if (openOnes.size) for (const d of app.querySelectorAll('details:not([open])')) if (openOnes.has(nameOf(d)) && nameOf(d)) d.open = true;
     document.documentElement.dataset.tab = view.tab;
     scrollTo(0, scroll); if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
     if (keep) { const i = app.querySelector(keep); if (i) { i.focus({ preventScroll: true }); try { const p = caret ?? i.value.length; i.setSelectionRange(p, p); } catch {} } }
@@ -75,7 +81,7 @@ export function render() {
   } finally { painting = false; }
 }
 export function go(tab) { if (!TABS.some(([id]) => id === tab)) return; view.tab = tab; try { localStorage.setItem('citrus.tab', tab); } catch {} render(); scrollTo(0, 0); }
-async function manualSync() { if (!G.isSignedIn()) { toast(G.wasSignedIn() ? 'Google needs a tap to reconnect' : 'Sign in under Settings first'); return; } const r = await syncAll({ manual: true }).catch((e) => ({ error: e })); if (r?.error) toast(r.error.message); else if (r?.skipped) toast('Already syncing'); else toast(r?.problems?.length ? `Synced · ${r.problems.length} problem(s), see Settings` : 'Up to date'); }
+async function manualSync() { if (!G.isSignedIn()) { if (G.wasSignedIn() && navigator.onLine !== false) reconnect(); else toast(G.wasSignedIn() ? 'You are offline' : 'Sign in under Settings first'); return; } const r = await syncAll({ manual: true }).catch((e) => ({ error: e })); if (r?.error) toast(r.error.message); else if (r?.skipped) toast('Already syncing'); else toast(r?.problems?.length ? `Synced · ${r.problems.length} problem(s), see Settings` : 'Up to date'); }
 
 // deep links: ?do=plan|apps|today|settings, ?from=<app> ("Back from Opus"), #plan etc.
 function incoming() {
@@ -125,7 +131,9 @@ export function boot() {
   subscribe(render); G.onAuth(render);
   let lastW = wide(); addEventListener('resize', () => { if (wide() !== lastW) { lastW = wide(); render(); } });
   render();
-  if (G.isSignedIn()) syncAll({ manual: true }).catch((e) => toast(e.message));
+  const first = () => syncAll({ manual: true }).then(() => G.learnHint()).catch((e) => toast(e.message));
+  if (G.isSignedIn()) first(); else G.renewQuietly().then((ok) => { if (ok) first(); });   // no tap while this browser is signed in to Google
+  G.stayFresh(() => syncAll({}).catch(() => {}));
   setInterval(() => { if (G.isSignedIn() && document.visibilityState === 'visible') syncAll({}).catch(() => {}); }, 5 * 60000);
   setInterval(() => { tick(); const busy = document.querySelector('.scrim, .sheet-bg, body > .search') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); if ((view.tab === 'today' || view.tab === 'mind') && document.visibilityState === 'visible' && !busy) render(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); if (G.isSignedIn() && Date.now() - rt.lastSync > 60000) syncAll({}).catch(() => {}); } });

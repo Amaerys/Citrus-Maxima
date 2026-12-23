@@ -1,0 +1,66 @@
+# Citrus Maxima: repair guide
+
+For a helper who has never seen this app. Read this first, then the comment at the top of the file you will change.
+
+## 1. What it is
+The hub of the owner's family of apps: Today (a 24-hour dial round the shift, and what each app says), Plan (week, aims, year), Mind (journal, notes, tasks, habits), Apps, Settings. A static site with no server and no build step; `docs/` is what is served. It lives at https://citrus.citrusgrove.dev/ (Cloudflare Worker `citrus`). Mind used to be an app called Bergamot, and earlier Citruses also held the rota, team and career screens, which moved to Opus; that old code is in the history at commit 91aa160.
+
+## 2. Map of the code (`docs/js/`)
+- `app.js`: start-up, top bar, tabs, drawing the screen, deep links, keys, the check for a new version. `ui.js`: sheets and small pieces. `util.js`: dates, `h()`.
+- `ui-today.js`, `dial.js`, `ui-plan.js`, `ui-year.js`, `ui-mind.js`, `ui-apps.js`, `ui-settings.js`, `ui-backup.js`: one file per screen.
+- `sync.js`: the runtime `rt` (state in memory) and `syncAll`, the one road to Drive and Calendar. `google.js`: sign-in, Drive, Calendar. `quiet.js`: the next hour's key without a tap.
+- `store.js`: Citrus's own state, merge, defaults. `planner.js`: suggestions. `shifts.js`: Opus's file made into days. `status.js`: reading and cleaning what each app publishes. `inbox.js`: things sent to act on. `insights.js`: numbers per day and week. `year.js`: the year page.
+- `calendar.js`, `dates.js`, `notify.js`: the "Citrus" calendar, the apps' deadlines on it, notifications.
+- `organise.js`: keeps the apps' Drive folders in order. `registry.js`: every app with its id, name, address and folder. `backup.js`: the one backup. `planjson.js`: what the other apps read from Citrus.
+- `mind/`: Mind's own store (`store.js`), rules (`mind.js`, `journal.js`, `notes.js`) and screens (`*-ui.js`). `mind-sync.js` ties it to Drive. `mind/roster.js` reads shifts for Mind, `mind/feed.js` the notes of the other apps, `mind/people.js` small facts about people.
+
+## 3. Run, test, release
+```
+python3 -m http.server 8080 -d docs     # look at it: http://localhost:8080
+TZ=Asia/Riyadh node test/unit.mjs       # planner, shifts, statuses, merge, goals
+node test/mind.mjs                      # Mind's rules
+TZ=Asia/Riyadh node test/journal.mjs    # the journal, the notes of other apps, facts about people
+TZ=Asia/Riyadh node test/backup.mjs     # the one backup and the year page
+TZ=Asia/Riyadh node test/e2e.cjs        # the whole app against an imitated Google; needs Playwright (NODE_PATH to its folder)
+TZ=Asia/Riyadh node test/family.mjs     # each app's restore from the one backup, in a browser; needs the other repos beside this one
+```
+Release: list any new file in `docs/sw.js`, raise the version in BOTH `docs/js/version.js` and `docs/sw.js`, run the tests, push `main`. Cloudflare Workers Builds deploys every push; the latest commit on GitHub shows a "Workers Builds" check. An open app offers the new version itself.
+Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` and push.
+
+## 4. Data
+- **This device:** `citrus.v2` (Citrus's state), `citrus.mind.state.v1` (Mind; `.bak` = last good copy at a start, `citrus.mind.state.corrupt.*` = a copy that could not be read), `citrus.cache.*` (what was last read from Drive), `citrus.token`, `citrus.google.email`, `citrus.lock` (the journal's PIN as a salted hash), and small choices (`citrus.tab`, `citrus.ui`, ...).
+- **Drive:** the folder tagged `appProperties.citrusApp = citrus`. In it: `citrus-state.json` (state), `mind-state.json` (Mind), `plan.json` (for the other apps), `people-facts.json` (for Sudachi), `Backups/all-my-apps-<date>-<time>.json`. `state.json` there belongs to the old Citrus and is only ever read.
+- **State:** maps of records `goals`, `aims`, `resolutions`, `blocks`; each record has `id` and `u` (when it changed). `tomb` holds deletions. Settings are `{ key: { v, u } }`. `metricLog` is `"app:key" -> day -> { v }`.
+- **What Citrus reads from each app** (found by tag, never by folder name): `status.json` (contract 2: `summary`, `next`, `inbox`, `asks`, `metrics`, `progress`, `actions`, `dates`, `extra`; `extra.months` = counts per month for the year page), `journal.json` (notes for the journal), and Opus's `shifts.json` (days with `place`, `part`, `team`, and `knownTo`).
+- **The one backup:** `{ kind: 'family-backup', contract, at, apps: { <id>: { name, savedAt, entries, from, data } }, missing }`. `data` is that app's own state in its own shape, so its own Restore reads it. Dragonfruit is left out on purpose (patient cases), and Yuzu too (it has a backup of its own). Photos and PDFs are not in it.
+
+## 5. What must never change
+- The storage keys, Drive tags, file names and app ids above. Old ids stay for ever: `mandarin` = Opus, `clementine` = Sudachi, `sudachi` = MyLibrary, `calamansi` = Broom, `autolime` = Vehicular, `orange` = SinSet, `bergamot` = Mind. A renamed id loses that app's folder.
+- The Google client id is shared by the whole family. It needs `https://citrus.citrusgrove.dev` as a JavaScript origin and `https://citrus.citrusgrove.dev/` as a redirect address. With another client id Drive hides every folder tag, and all the apps lose their folders.
+- Citrus writes only in its own folder, on the "Citrus" calendar, and (the organiser) moves folders without changing what is in them. It never writes into another app's files. A restore into another app is done by that app, after its own preview.
+- The backup never restores anything without asking, and says so when the app holds something newer.
+- Nothing about patients comes in. The repo is public: no names, notes, places of work or numbers of the owner in code, tests or commits.
+- Shift codes stay as they are in the data; people see the place (`placeOf` in `shifts.js`).
+- The owner's rules for the screens: plain English, dd/mm/yyyy, weeks start on Sunday, no daily limits, nothing that nags, fewer taps before new screens.
+
+## 6. Known traps
+- **Two version numbers.** Raise only one and devices keep the old files, or reload in a loop.
+- **A new file that is not listed in `sw.js`** works online and breaks the app offline.
+- Everything read from Drive is outside input: `status.js`, `shifts.js` and `feed.js` clean and cut it. Do not use raw files in a screen.
+- **Merges must not depend on order.** Always change state through `ST.put`, `ST.remove`, `ST.withSetting`, which stamp `u`; an unstamped change loses against another device.
+- `render()` replaces the whole screen. It keeps the scroll, the cursor in the capture fields and opened folds (by their title); anything else held in the page is lost, so keep it in a variable.
+- A day after `knownTo` is "rota not loaded", never a day off.
+- Numbers belong to the day the app wrote them, and an app not opened for three days shows only its near dates.
+- Drive answers "not found" for a folder found by a cached tag after it was moved or made again: `G.forgetTags()`.
+- `quiet.js` and the one-line script at the top of `index.html` belong together and are the same in every app: change them everywhere or nowhere. In Chromium tests the imitated Google needs `--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests`.
+- Apps keep their parts differently on Drive: MyLibrary has `media-NN.json`, Opus keeps records under `data`. `joinParts` in `backup.js` knows them; `test/family.mjs` finds out when it no longer does.
+
+## 7. If X breaks, look at Y
+- **An app is missing or old in Citrus:** Settings > sync problems; then that app's `status.json` (does it still write it?), then `readStatus` in `sync.js`.
+- **Shifts wrong or gone:** Opus owns them. Open Opus once; then `shifts.json`, then `shifts.js`.
+- **Asks for Google again:** one tap on Reconnect. If it asks every hour, the browser blocks Google's cookies in frames, so `quiet.js` gets a no. If it asks every seven days, the shared Google project is still in "Testing" (Google Cloud > Google Auth Platform > Audience).
+- **An old version shows:** both version numbers, the Workers Builds check, then close every window of the app and open it again.
+- **White screen:** the browser console; usually a file missing from `sw.js` or an import that no longer exists.
+- **Lost goals or plan:** `citrus-state.json` in Drive (right-click > Manage versions), then Settings > One backup of all your apps.
+- **Lost journal or notes:** `mind-state.json` in Drive, then `citrus.mind.state.v1.bak` on the device, then the backup.
+- **A backup lacks an app:** the card in Settings names it and says why: usually that app has never synced on this Google account.

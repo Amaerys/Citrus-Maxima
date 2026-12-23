@@ -1,6 +1,8 @@
 // Google sign-in, Drive and Calendar over plain REST. One shared OAuth client for the whole family, no backend, no secret.
 // Sign-in: the GIS popup where it works, a full-page redirect otherwise (installed apps on phones); the page address with its
 // trailing slash is an authorised redirect URI (claude/cloudflare-move.md). Every request has a deadline and safe retries.
+import { quietToken, quietBusy, keepFresh } from './quiet.js';
+export { quietBusy };
 export const CLIENT_ID = '753489712404-ra7ahu34gjl305b4ss1765idmqg7am5s.apps.googleusercontent.com';
 export const SCOPES = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/calendar';
 const DRIVE = 'https://www.googleapis.com/drive/v3', UPLOAD = 'https://www.googleapis.com/upload/drive/v3', CAL = 'https://www.googleapis.com/calendar/v3';
@@ -17,9 +19,23 @@ function saveToken(t) { token = t; try { t ? localStorage.setItem(TKEY, JSON.str
 export const isSignedIn = () => !!(token?.access_token && token.exp - Date.now() > 60000);
 export const wasSignedIn = () => !!token?.access_token;
 export const minutesLeft = () => (token?.exp ? Math.max(0, Math.round((token.exp - Date.now()) / 60000)) : 0);
-export function signOut() { const t = token?.access_token; saveToken(null); if (t) fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(t)}`, { method: 'POST' }).catch(() => {}); }
+export function signOut() { const t = token?.access_token; saveToken(null); try { localStorage.removeItem('citrus.google.email'); } catch {} if (t) fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(t)}`, { method: 'POST' }).catch(() => {}); }
 /** Test hook: a fake token (used by the browser tests with a fake Google). */
 export function useToken(access_token, minutes = 60) { saveToken({ access_token, exp: Date.now() + minutes * 60000 }); }
+
+// ── the next hour's key without a tap (quiet.js) ──
+const HINT = 'citrus.google.email';   // whose Google it is, so that Google does not have to ask when this browser knows several
+const hint = () => { try { return localStorage.getItem(HINT) || ''; } catch { return ''; } };
+/** → true when signed in afterwards. */
+export async function renewQuietly({ early = false } = {}) {
+  if (isSignedIn() && !early) return true; if (!wasSignedIn()) return false;
+  const run = quietToken({ clientId: CLIENT_ID, scope: SCOPES, hint: hint() }); if (!isSignedIn()) emit();
+  const r = await run; if (r && token) saveToken(r); else emit();
+  return isSignedIn();
+}
+export const stayFresh = (onRenewed) => keepFresh({ minutesLeft: () => (wasSignedIn() ? minutesLeft() : 60), renew: () => { const was = isSignedIn(); renewQuietly({ early: true }).then((ok) => { if (ok && !was) onRenewed(); }); } });
+/** Once per sign-in: remember the address for the line above. It stays on this device. */
+export async function learnHint() { if (hint() || !isSignedIn()) return; try { const r = await gfetch(`${DRIVE}/about?fields=user(emailAddress)`); if (r?.user?.emailAddress) localStorage.setItem(HINT, r.user.emailAddress); } catch {} }
 
 // ── popup (GIS) ──
 let gisLoading = null, tokenClient = null;

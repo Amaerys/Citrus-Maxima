@@ -4,6 +4,7 @@ import * as G from './google.js';
 import * as ST from './store.js';
 import { rt, update, syncAll, organiseNow } from './sync.js';
 import { card, title, btn, chip, field, input, select, seg } from './ui.js';
+import { backupCard } from './ui-backup.js';
 import { VERSION } from './version.js';
 
 export const UI_KEY = 'citrus.ui';
@@ -45,7 +46,8 @@ export function renderSettings(rerender) {
       numIn('briefAt', 'Morning brief, minutes before a shift', 15, 180, 15),
       typeof Notification !== 'undefined' && Notification.permission !== 'granted' ? btn('Allow notifications', () => Notification.requestPermission().then(rerender), 'sm') : chip(typeof Notification === 'undefined' ? 'Not supported here' : 'Allowed', 'soft'),
       h('p', { class: 'tiny dim' }, 'Accepted blocks also get a reminder from Google Calendar, which works even when Citrus is closed.')),
-    card({}, title('Drive'), toggle('organise', 'Keep the Citrus folder tidy once a day (moves and renames app folders; never deletes)'),
+    backupCard(rerender),
+    card({}, title('Drive'), toggle('weeklyBackup', 'Make one backup of all your apps every week'), toggle('organise', 'Keep the Citrus folder tidy once a day (moves and renames app folders; never deletes)'),
       h('div', { class: 'row acts' }, btn('Organise now', () => organiseNow().then((r) => toast(`${r.moved.length} moved, ${r.renamed.length} renamed${r.errors.length ? `, ${r.errors.length} problem(s)` : ''}`)).catch((e) => toast(e.message)), 'sm')),
       org ? h('p', { class: 'tiny dim' }, `Last run ${ago(Date.now() - org.at)}: ${org.moved.length} moved, ${org.renamed.length} renamed, ${org.missing.length} not created yet${org.errors.length ? ` · ${org.errors.join(' · ')}` : ''}`) : null),
     card({}, title('Your data'),

@@ -1,5 +1,6 @@
 // Plan: the week (each goal's done / accepted / suggested against its target, then a card per day with your shift, events,
 // accepted blocks and suggestions to accept), Aims with milestones, and the Year's resolutions. Nothing is planned until you accept.
+import { yearCard } from './ui-year.js';
 import { h, keyOf, addDays, fromKey, hm, fmtDur, DAY_NAMES, DAY_SHORT, dm, uid, toast, toMin } from './util.js';
 import { rt, update, model, suggestions } from './sync.js';
 import * as ST from './store.js';
@@ -53,7 +54,7 @@ function dayCard(k, day, now) {
       btn('Move', () => moveSheet(b), 'sm ghost'), h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': `Remove ${b.title}`, onClick: () => update((s) => ST.remove(s, 'blocks', b.id)) }, '✕')) })),
     ...(day?.blocks || []).map((b) => ({ t: b.start, el: h('div', { class: 'blk sug', style: { '--c': colorOf(b) } }, h('span', { class: 't' }, `${hm(b.start)}–${hm(b.end)}`), h('span', { class: 'grow' }, b.title, b.reason ? h('span', { class: 'tiny dim' }, ` · ${b.reason}`) : null), btn('Accept', () => acceptBlock(b), 'sm')) })),
   ].sort((a, b) => a.t - b.t).map((r) => r.el);
-  const kindChip = { day: chip(d.code || 'shift', 'sh'), night: chip(d.code || 'night', 'sh n'), postnight: chip('post-night', 'sh n'), off: chip('off', 'soft'), leave: chip(d.label || 'leave', 'ok'), unknown: chip('no shift info', 'soft') }[day?.kind || 'unknown'];
+  const kindChip = { day: chip(SH.placeOf(d) || 'shift', 'sh'), night: chip(`${SH.placeOf(d) || ''} night`.trim(), 'sh n'), postnight: chip('post-night', 'sh n'), off: chip('off', 'soft'), leave: chip(d.label || 'leave', 'ok'), unknown: chip('no shift info', 'soft') }[day?.kind || 'unknown'];
   return card({ class: `pday ${k < today ? 'past' : ''}`, id: `pd-${k}` },
     h('div', { class: 'card-h' }, h('h2', {}, k === today ? `Today · ${DAY_NAMES[date.getDay()]} ${dm(k)}` : k === keyOf(addDays(now, 1)) ? `Tomorrow · ${DAY_NAMES[date.getDay()]} ${dm(k)}` : `${DAY_NAMES[date.getDay()]} ${dm(k)}`), kindChip),
     day?.note ? h('div', { class: 'tiny dim' }, day.note) : null, ribbon(k, day),
@@ -134,7 +135,7 @@ function yearView(now) {
 export function renderPlan(now = new Date(), { compact = false } = {}) {
   const segBar = seg([['week', 'Week'], ['aims', 'Aims'], ['year', 'Year']], ui.seg, (v) => { ui.seg = v; document.dispatchEvent(new Event('citrus:render')); }, 'Plan sections');
   if (ui.seg === 'aims') return [segBar, ...aimsView()];
-  if (ui.seg === 'year') return [segBar, ...yearView(now)];
+  if (ui.seg === 'year') return [segBar, yearCard(now), ...yearView(now)];
   const days = ui.days || ST.setting(rt.s, 'planDays'), p = suggestions(days, now), keys = Object.keys(p.days);
   const horizon = seg([[3, '3 days'], [7, 'Week'], [10, '10 days']], days, (v) => { ui.days = v; try { localStorage.setItem('citrus.planDays', String(v)); } catch {} document.dispatchEvent(new Event('citrus:render')); }, 'How far ahead');
   return [h('div', { class: 'row wrap plan-top' }, segBar, horizon), weekCard(p.list, now), ...keys.map((k) => dayCard(k, p.days[k], now)), compact ? null : acrossCard(), compact ? null : reviewsCard()];

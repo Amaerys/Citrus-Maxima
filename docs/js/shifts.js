@@ -9,7 +9,7 @@ export function parse(raw) {
     if (!d || !isKey(d.date)) continue;
     const kind = ['work', 'off', 'leave'].includes(d.kind) ? d.kind : 'unknown';
     const s = toMin(d.start), e = toMin(d.end);
-    const day = { date: d.date, kind, code: str(d.code, 20), label: str(d.label || d.code, 50), site: str(d.site, 40), type: str(d.type, 6), with: (Array.isArray(d.with) ? d.with : []).slice(0, 12).map((x) => str(x, 30)).filter(Boolean), corrected: !!d.corrected };
+    const day = { date: d.date, kind, code: str(d.code, 20), label: str(d.label || d.code, 50), site: str(d.site, 40), place: str(d.place, 24), type: str(d.type, 6), with: (Array.isArray(d.with) ? d.with : []).slice(0, 12).map((x) => str(x, 30)).filter(Boolean), corrected: !!d.corrected };
     if (kind === 'work' && s != null && e != null) { day.start = s; day.overnight = !!d.overnight || e <= s; day.end = day.overnight ? e + 1440 : e; }
     else if (kind === 'work') day.kind = 'work';
     days[d.date] = day;
@@ -17,6 +17,8 @@ export function parse(raw) {
   const knownTo = isKey(raw?.knownTo) ? raw.knownTo : '';   // the last day the rota covers (Opus 2.8); older files don't say
   return { me: raw?.me?.name ? str(raw.me.name, 40) : '', days, knownTo, updatedAt: str(raw?.updatedAt, 30) };
 }
+/** What you call the place you work that day, as Opus shows it (since 2.15). An older file has only the rota code and the long name. */
+export const placeOf = (d) => d?.place || (/^upper village/i.test(d?.site || '') ? 'UPV' : /^lower village/i.test(d?.site || '') ? 'LPV' : /^upper office/i.test(d?.site || '') ? 'UPO' : /^lower office/i.test(d?.site || '') ? 'LPO' : d?.site || d?.code || '');
 export const dayOf = (model, k) => model?.days?.[k] || { date: k, kind: 'unknown', code: '', label: '' };
 /** The rota isn't loaded that far: not a day off, simply not known yet. */
 export const beyond = (model, k) => !!model?.knownTo && k > model.knownTo && !model.days?.[k];

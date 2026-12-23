@@ -295,4 +295,8 @@ await t('the goals change: offered once, one tap, Undo gives everything back', (
 await t('German hours are what was really done', () => {
   const s = { metricLog: { 'yuzu:minutes': { '2026-12-20': { v: 30 }, '2026-12-22': { v: 25 }, '2026-12-19': { v: 90 } }, 'sudachi:german-minutes': { '2026-12-21': { v: 40 } } } }; assert.deepEqual(IN.germanWeek(s, '2026-12-20'), { cards: 55, media: 40, total: 95 });
 });
+await t('people see the place, not the rota code', () => {
+  const m = SH.parse({ days: [{ date: '2026-12-23', kind: 'work', code: 'QD', site: 'Site far away', place: 'The fort', start: '08:00', end: '20:00' }, { date: '2026-12-24', kind: 'work', code: 'D1', site: 'Upper Village', start: '09:00', end: '21:00' }, { date: '2026-12-25', kind: 'work', code: 'X9', start: '09:00', end: '21:00' }] });
+  assert.deepEqual(['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26'].map((k) => SH.placeOf(SH.dayOf(m, k))), ['The fort', 'UPV', 'X9', '']);
+});
 console.log(`${n} passed${process.exitCode ? ', some FAILED' : ''}`);

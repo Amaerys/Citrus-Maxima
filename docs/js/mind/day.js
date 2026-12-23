@@ -16,9 +16,9 @@ export function shiftOn(date) {
   const sh = R.shiftOf(key, keyOf(date));
   if (!sh) return { status: 'unknown', type: '', code: '' };
   if (sh.kind === 'work') {
-    if (sh.start == null) return { status: 'work', type: sh.type || '', start: 8 * H, end: 20 * H, code: sh.code, site: sh.site || '', guessed: true };
+    if (sh.start == null) return { status: 'work', type: sh.type || '', start: 8 * H, end: 20 * H, code: sh.code, site: sh.site || '', place: sh.place || '', guessed: true };
     const end = sh.end <= sh.start ? sh.end + 1440 : sh.end;
-    return { status: 'work', type: sh.type || (sh.start >= 17 * H ? 'N' : 'D'), start: sh.start, end, code: sh.code, site: sh.site || '' };
+    return { status: 'work', type: sh.type || (sh.start >= 17 * H ? 'N' : 'D'), start: sh.start, end, code: sh.code, site: sh.site || '', place: sh.place || '' };
   }
   return { status: sh.kind === 'off' || sh.kind === 'leave' ? sh.kind : 'other', type: '', code: sh.code || '', label: sh.label || '' };
 }
@@ -59,9 +59,9 @@ export function dayKind(date) {
   return { kind, shift: sh, afterNight, stretch, long: sh.status === 'work' && sh.end - sh.start >= 10 * H };
 }
 export const KIND_LABEL = { off: 'Day off', day: 'Day shift', evening: 'Evening shift', night: 'Night', 'first-night': 'First night', postnight: 'After a night', leave: 'Leave', unknown: 'Rota not known' };
-/** "D1 08:00–20:00" / "Off" — for chips and lines. */
+/** "UPV 08:00–20:00" / "Off" — for chips and lines. */
 export function shiftText(sh) {
   if (sh.status !== 'work') return sh.status === 'leave' ? (sh.label || 'Leave') : sh.status === 'off' ? 'Off' : sh.status === 'other' ? (sh.label || sh.code || 'Away') : '?';
   const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  return `${sh.code || sh.type} ${hm(sh.start)}–${hm(sh.end)}`;
+  return `${sh.place || sh.code || sh.type} ${hm(sh.start)}–${hm(sh.end)}`;
 }

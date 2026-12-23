@@ -3,6 +3,7 @@
 // (`id:<staff id>` or `name:<lower-case name>`) with a legend code or only the kind of day, and the GP legend with hours.
 // This module keeps the last copy on this device (so Bergamot works offline) and answers "what is X doing on day D?".
 import { keyOf } from './util.js';
+import { placeOf } from '../shifts.js';
 
 const KEY = 'citrus.mind.shifts';
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -103,7 +104,7 @@ export function shiftOf(key, date) {
   if (key === s.me?.key) {
     const d = s.days[k]; if (!d) return null;
     if (d.kind === 'unknown') return null;
-    return d.kind === 'work' ? { kind: 'work', code: d.code, type: d.type || typeOf(d.code), start: d.start ?? null, end: d.end ?? null, site: d.site || '' } : { kind: d.kind, code: d.code, label: d.label || '' };
+    return d.kind === 'work' ? { kind: 'work', code: d.code, type: d.type || typeOf(d.code), start: d.start ?? null, end: d.end ?? null, site: d.site || '', place: placeOf(d) } : { kind: d.kind, code: d.code, label: d.label || '' };
   }
   const r = s.roster[key]; if (!r) return null;
   const code = r.days[k];

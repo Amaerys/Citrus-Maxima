@@ -286,3 +286,15 @@ html[data-motion="off"] *, html[data-motion="off"] *::before { animation: none !
 .gl-real { grid-column: 2 / -1; margin-top: -4px; }
 #toast { width: max-content; }
 .view-plan > .seg { margin-bottom: 14px; }
+
+/* one backup of all your apps (3.4) */
+.bk-list { display: grid; gap: 6px; margin: 10px 0; } .bk-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: start; } .bk-row b { flex: 1; }
+.bk-app { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); } .bk-app .grow { flex: 1; min-width: 0; } .bk-app .btn { flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+.bk-cmp { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 14px; font-size: .92em; margin: 6px 0 10px; } .bk-cmp > b:first-of-type ~ span { overflow-wrap: anywhere; }
+
+/* your year, month by month (3.4) */
+.yr-head, .yr-row { display: grid; grid-template-columns: 2.3em repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; } .yr-head { font-size: .68em; color: var(--muted); text-align: center; margin: 2px 0 4px; } .yr-head span:first-child { text-align: start; }
+.yr-row { width: 100%; min-height: 40px; padding: 2px 0; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: center; cursor: pointer; } .yr-row.now { outline: 2px solid var(--line); outline-offset: 2px; } .yr-row.ahead .yr-m { color: var(--muted); }
+.yr-m { text-align: start; font-weight: 700; font-size: .86em; } .yr-c { position: relative; height: 34px; border-radius: 9px; background: color-mix(in srgb, currentColor 5%, transparent); display: grid; place-items: center; overflow: hidden; } .yr-c i { position: absolute; inset: 0; } .yr-c b { position: relative; font-size: .84em; font-variant-numeric: tabular-nums; }
+.yr-mark { grid-column: 2 / -1; text-align: start; font-size: .76em; color: var(--muted); padding: 0 0 4px; } .yr-sum { font-size: .82em; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 6px; color: inherit; }
+.yr-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; } .yr-line i { width: 10px; height: 10px; border-radius: 50%; flex: none; } .yr-line .grow { flex: 1; }
