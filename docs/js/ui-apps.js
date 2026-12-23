@@ -36,7 +36,8 @@ function detail(id) {
   const st = rt.statuses[id], a = familyApps().find((x) => x.id === id), m = SS.meta(id, st), age = SS.ageMin(st);
   const info = st ? SS.lines(st) : { lines: [] };
   return card({ class: 'app-detail', id: 'app-panel', role: 'tabpanel', style: { '--c': m.color } },
-    h('div', { class: 'ad-head' }, appLogo(m, 44), h('div', { class: 'grow' }, h('h2', {}, m.name), h('div', { class: 'tiny dim' }, a?.blurb || ''), h('div', { class: `tiny ${age != null && age < 2160 ? 'ok-t' : 'dim'}` }, st ? `Updated ${ago(Date.now() - Date.parse(st.updatedAt))}${st.version ? ` · ${st.version}` : ''}` : 'Not reporting yet')), btn('Open ▸', () => openApp(id), 'primary')),
+    h('div', { class: 'ad-head' }, appLogo(m, 44), h('div', { class: 'grow' }, h('h2', {}, m.name), h('div', { class: 'tiny dim' }, a?.blurb || ''), h('div', { class: `tiny ${age != null && age < 2160 ? 'ok-t' : 'dim'}` }, st ? `Last sync ${ago(Date.now() - Date.parse(st.updatedAt))}${st.version ? `, on ${st.version}` : ''}` : 'Not reporting yet')), btn('Open ▸', () => openApp(id), 'primary')),
+    SS.also(st) ? h('div', {}, h('a', { class: 'tiny', href: SS.also(st).url, target: '_blank', rel: 'noopener' }, SS.also(st).label)) : null,
     st?.summary ? h('p', { class: 'small' }, st.summary) : null,
     info.lines.length ? h('ul', { class: 'lines' }, ...info.lines.map((l) => h('li', {}, l))) : null,
     st?.actions?.length ? [h('div', { class: 'sub-h' }, 'Jump straight in'), h('div', { class: 'row wrap' }, ...st.actions.map((x) => btn(`${x.label}${x.minutes ? ` · ${x.minutes}m` : ''}`, () => openApp(id, x.url), 'sm')))] : null,

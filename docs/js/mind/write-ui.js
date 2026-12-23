@@ -5,13 +5,15 @@ import { h, toast } from './util.js';
 import * as P from './people.js';
 import { S } from './bits.js';
 import { ctx } from './bits.js';
+import { placeIcon, shortName } from '../places.js';
 
 /** "UPV · Night · 21–09" */
-export const shiftWords = (c) => (c ? [c.place, c.part, c.hours].filter(Boolean).join(' · ') : '');
+export const shiftWords = (c) => (c ? [shortName(c.place), c.part, c.hours].filter(Boolean).join(' · ') : '');
 const names = (l) => l.map(n => P.shortName(n, l.map(name => ({ name }))));
 /** What a page keeps of its shift, so an old page still says it when the rota is long gone. */
 export function shiftNote(date) { const c = ctx.shift(date); return c ? { place: c.place, part: c.part, hours: c.hours, with: names(c.with) } : null; }
-export const shiftLine = (c) => (c ? h('div', { class: 'shift-line' }, h('b', {}, c.place), h('span', {}, [c.part, c.hours].filter(Boolean).join(' · ')), c.with?.length ? h('span', { class: 'dim' }, `with ${c.with.length > 3 ? `${c.with.slice(0, 3).join(', ')} +${c.with.length - 3}` : c.with.join(', ')}`) : null) : null);
+const pic = (c) => placeIcon(c.pic || { place: c.place, overtime: true }, 18);
+export const shiftLine = (c) => (c ? h('div', { class: 'shift-line' }, h('b', {}, pic(c), shortName(c.place)), h('span', {}, [c.part, c.hours].filter(Boolean).join(' · ')), c.with?.length ? h('span', { class: 'dim' }, `with ${c.with.length > 3 ? `${c.with.slice(0, 3).join(', ')} +${c.with.length - 3}` : c.with.join(', ')}`) : null) : null);
 
 /** Everyone a page may name, the likeliest first: on with you that day, already in your pages and facts, then the rota. */
 function groups(card) {

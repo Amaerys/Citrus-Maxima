@@ -3,6 +3,7 @@
 import { keyOf, addDays, fromKey, startOfDay } from './util.js';
 import { busy, dayOf, kindOf, beyond } from './shifts.js';
 import { setting, live } from './store.js';
+import { shiftTitle } from './places.js';
 
 export const weekStart = (d) => { const x = startOfDay(d); x.setDate(x.getDate() - x.getDay()); return x; };   // weeks run Sunday–Saturday
 const PREF = {   // when each kind of goal is best placed (minutes after midnight), in order of preference
@@ -53,7 +54,7 @@ export function plan({ s, model, events = {}, asks = [], from, days, now = new D
     const cap = kind === 'day' || kind === 'night' ? shiftDayMax : kind === 'postnight' ? 60 : kind === 'unknown' ? (beyond(model, k) ? 0 : 150) : 240;   // calm days: at most 4h planned on a day off
     const used = blocks.filter((b) => b.date === k).reduce((t, b) => t + (b.end - b.start), 0);
     state[k] = { kind, d, free, left: Math.max(0, cap - used) };
-    out.days[k] = { kind, label: kind === 'day' || kind === 'night' ? d.label || d.code || 'shift' : kind === 'postnight' ? 'after a night: rest first' : kind === 'leave' ? d.label || 'leave' : kind === 'off' ? 'day off' : beyond(model, k) ? 'rota not loaded' : 'no shift info', blocks: [], note: kind === 'day' || kind === 'night' ? `Shift day: at most ${shiftDayMax} min planned` : kind === 'postnight' ? 'Nothing before the afternoon' : beyond(model, k) ? 'Send the new rota to Opus and this day fills in' : '' };
+    out.days[k] = { kind, label: kind === 'day' || kind === 'night' ? shiftTitle(d) || 'shift' : kind === 'postnight' ? 'after a night: rest first' : kind === 'leave' ? d.label || 'leave' : kind === 'off' ? 'day off' : beyond(model, k) ? 'rota not loaded' : 'no shift info', blocks: [], note: kind === 'day' || kind === 'night' ? `Shift day: at most ${shiftDayMax} min planned` : kind === 'postnight' ? 'Nothing before the afternoon' : beyond(model, k) ? 'Send the new rota to Opus and this day fills in' : '' };
   }
   const add = (k, title, minutes, extra) => {
     const st = state[k]; if (!st || st.left < Math.min(minutes, 15)) return null;

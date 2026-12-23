@@ -22,6 +22,7 @@ node test/mind.mjs                      # Mind's rules
 TZ=Asia/Riyadh node test/journal.mjs    # the journal, the notes of other apps, facts about people
 TZ=Asia/Riyadh node test/backup.mjs     # the one backup and the year page
 TZ=Asia/Riyadh node test/e2e.cjs        # the whole app against an imitated Google; needs Playwright (NODE_PATH to its folder)
+node test/places.mjs                    # names of places, the question of the day, good news only
 node test/signin.mjs                    # signing in, installed app and tab, with a Google that says no
 node test/late.mjs                      # opened while a new version is being put online
 TZ=Asia/Riyadh node test/family.mjs     # each app's restore from the one backup, in a browser; needs the other repos beside this one
@@ -42,8 +43,8 @@ Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` 
 - Citrus writes only in its own folder, on the "Citrus" calendar, and (the organiser) moves folders without changing what is in them. It never writes into another app's files. A restore into another app is done by that app, after its own preview.
 - The backup never restores anything without asking, and says so when the app holds something newer.
 - Nothing about patients comes in. The repo is public: no names, notes, places of work or numbers of the owner in code, tests or commits.
-- Shift codes stay as they are in the data; people see the place (`placeOf` in `shifts.js`).
-- The owner's rules for the screens: plain English, dd/mm/yyyy, weeks start on Sunday, no daily limits, nothing that nags, fewer taps before new screens.
+- Shift codes stay as they are in the data; people see the place, named and drawn as Opus does it (`places.js`). The questions on today's page follow the kind of place (`mind/prompts.js`): overtime is a small first aid clinic for visitors, never a ward or a hospital.
+- The owner's rules for the screens: plain English, dd/mm/yyyy, weeks start on Sunday, no daily limits, nothing that nags (no "behind", no unmet goal in red, no zeros as a fault), no emoji on any screen, explanations behind a "?" (`hint.js`), fewer taps before new screens.
 
 ## 6. Known traps
 - **Two version numbers.** Raise only one and devices keep the old files, or reload in a loop.

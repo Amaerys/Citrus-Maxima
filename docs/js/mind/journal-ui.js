@@ -12,6 +12,9 @@ import { spark, radar, bars } from './viz.js';
 import * as P from './people.js';
 import * as F from './feed.js';
 import * as W from './write-ui.js';
+import { svg } from '../util.js';
+import { hint } from '../hint.js';
+import { shortName } from '../places.js';
 
 const ui = { seg: 'entries', q: '', month: '', f: {}, more: false, person: '' };
 const notes = () => F.items(ctx.feeds(), cfg().feedsOff, S().journal);   // the notes of your other apps, read only
@@ -31,21 +34,26 @@ export function lockGate({ compact = false } = {}) {
 }
 
 // ───────────────────────────────────────── today's page (Journal and Today share it)
+// "Another question": how many were passed over today, on this device
+const SKIP = 'citrus.mind.question';
+const skipped = (k) => { try { const x = JSON.parse(localStorage.getItem(SKIP) || '{}'); return x.k === k ? x.n : 0; } catch { return 0; } };
+const skip = (k) => { try { localStorage.setItem(SKIP, JSON.stringify({ k, n: skipped(k) + 1 })); } catch { /* full or private */ } };
+const turnIcon = () => svg('svg', { viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svg('path', { d: 'M20 11.500a8 8 0 1 0-2.200 6M20 5.500v6h-6' }));
 export function pageCard({ onToday = false } = {}) {
   const s = S(), n = now(), tk = keyOf(n), st = J.writingStats(s, n), mine = J.entriesOn(s, tk);
-  const pr = J.promptFor(n, { today: ctx.kinds(n).kind, tomorrow: ctx.kinds(addDays(n, 1)).kind }, s), showPrompt = cfg().prompts;
+  const kd = ctx.kinds(n), pr = J.promptFor(n, { today: kd.kind, place: kd.place, start: kd.start, tomorrow: ctx.kinds(addDays(n, 1)).kind }, s, skipped(tk)), showPrompt = cfg().prompts;
   const shift = W.shiftNote(tk);
   return h('div', { class: 'card page' }, W.arrived().slice(0, 2).map(arrivedRow), h('div', { class: 'row' }, h('div', { class: 'eyebrow grow' }, onToday ? 'Today’s page' : longDate(tk)), h('span', { class: 'tiny dim' }, J.streakLine(st))), shift ? W.shiftLine(shift) : null,
-    showPrompt && !mine.length ? h('p', { class: 'prompt' }, pr.text) : null,
+    showPrompt && !mine.length ? h('div', { class: 'ask' }, h('p', { class: 'prompt grow' }, pr.text), h('button', { type: 'button', class: 'btn ghost icon sm', 'aria-label': 'Another question', title: 'Another question', onClick: () => { skip(tk); ctx.render(); } }, turnIcon())) : null,
     mine.length ? h('div', { class: 'mlist' }, mine.map(e => entryRow(e, { date: false }))) : null,
-    h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn primary', onClick: () => writeSheet(mine.length ? 'journal' : cfg().defaultMethod, { prompt: showPrompt && !mine.length && cfg().defaultMethod === 'journal' ? pr.text : '', fresh: true }) }, mine.length ? '＋ Write more' : '✍️ Write'),
+    h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn primary', onClick: () => writeSheet(mine.length ? 'journal' : cfg().defaultMethod, { prompt: showPrompt && !mine.length && cfg().defaultMethod === 'journal' ? pr.text : '', fresh: true }) }, mine.length ? 'Write more' : 'Write'),
       onToday ? null : h('button', { class: 'btn ghost', onClick: () => methodSheet() }, 'Other ways to reflect')));
 }
 export function entryRow(e, { date = true } = {}) {
   const m = J.methodOf(e.method);
   return h('div', { class: 'mrow entry clickable', onClick: () => readSheet(e.id) }, h('span', { class: 'mood', 'aria-hidden': 'true' }, face(e.mood)),
     h('div', { class: 'grow' }, h('div', { class: 'mtitle' }, date ? `${longDate(e.date)} · ${m.name}` : m.name), h('div', { class: 'msub serif-prev' }, J.preview(e, 110) || '…'),
-      (e.tags.length || e.people.length || e.shift?.place) ? h('div', { class: 'msub' }, [e.shift?.place ? h('span', { class: 'at' }, [e.shift.place, e.shift.part].filter(Boolean).join(' · ')) : null, ...e.tags.slice(0, 4).map(t => h('span', { class: 'tag' }, `#${t}`)), ...e.people.slice(0, 3).map(p => h('span', { class: 'who' }, `@${p}`))]) : null));
+      (e.tags.length || e.people.length || e.shift?.place) ? h('div', { class: 'msub' }, [e.shift?.place ? h('span', { class: 'at' }, [shortName(e.shift.place), e.shift.part].filter(Boolean).join(' · ')) : null, ...e.tags.slice(0, 4).map(t => h('span', { class: 'tag' }, `#${t}`)), ...e.people.slice(0, 3).map(p => h('span', { class: 'who' }, `@${p}`))]) : null));
 }
 /** A note from another app: read here, opened and changed there. A long one unfolds in place. */
 export function noteRow(n, { date = true } = {}) {
@@ -224,10 +232,10 @@ export function writeSheet(methodId, opts = {}) {
     if (fd.type === 'lines') { const cur = answers[fd.k] || []; inputs[fd.k] = Array.from({ length: fd.n }, (_, i) => h('input', { type: 'text', value: cur[i] || '', placeholder: `${i + 1}.`, maxlength: 200, 'aria-label': `${fd.label} ${i + 1}` })); kids.push(field(fd.label, ...inputs[fd.k]), fd.toTasks && !e.id ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onChange: (ev) => { f.push[fd.k] = ev.target.checked; } }), ' Turn these into tasks') : null); if (fd.toTasks) f.push[fd.k] = true; }
     else {
       const long = fd.type === 'long', val = fd.k === 'text' ? [e.text ?? answers.text ?? opts.text ?? '', opts.add].filter(Boolean).join('\n\n') : (answers[fd.k] || '');
-      const ta = h('textarea', { rows: long ? 12 : 3, class: long ? `write ${cfg().serif ? 'serif' : ''}` : '', placeholder: long ? (card ? 'How was the shift? @someone (a small thing about them)' : 'Write whatever is on your mind… #tag @person +place') : '', 'aria-label': fd.label || 'Entry' }, val);
+      const ta = h('textarea', { rows: long ? 12 : 3, class: long ? `write ${cfg().serif ? 'serif' : ''}` : '', placeholder: long ? (card ? 'How was the shift?' : 'Write whatever is on your mind…') : '', 'aria-label': fd.label || 'Entry' }, val);
       if (long && draft && !val) kids.push(h('div', { class: 'banner soft' }, h('span', { class: 'grow small' }, `A page you did not save (${fmtDate(new Date(draft.at))}): “${draft.text.slice(0, 50)}…”`), h('button', { type: 'button', class: 'btn sm', onClick: (ev) => { ta.value = draft.text; ev.currentTarget.parentElement.remove(); ta.dispatchEvent(new Event('input', { bubbles: true })); } }, 'Bring it back'), h('button', { type: 'button', class: 'btn sm ghost', onClick: (ev) => { saveDraft(null); ev.currentTarget.parentElement.remove(); } }, 'Drop')));
       if (long && !e.id) ta.addEventListener('input', () => (opts.src ? W.setArrived(opts.src, { date, text: ta.value, mood: f.mood, touched: true }) : saveDraft({ text: ta.value, date })));
-      inputs[fd.k] = ta; kids.push(field(fd.label, ta, long ? W.whoBar(ta, card, facts) : null, h('div', { class: 'row write-tools' }, micButton(ta, voice), long ? h('span', { class: 'tiny dim grow' }, '#tag · @person (a fact) · +place · [[a note]]') : null)));
+      inputs[fd.k] = ta; kids.push(field(fd.label, ta, long ? W.whoBar(ta, card, facts) : null, h('div', { class: 'row write-tools' }, micButton(ta, voice), long ? hint('What you can type', () => [['#tag', 'files the page under a word'], ['@person', 'names someone; a few words in brackets after it can be kept as a fact about them'], ['+place', 'says where it was'], ['[[a note]]', 'links one of your notes']].map(([k, t]) => h('p', {}, h('b', {}, k), ` ${t}`))) : null)));
     }
   }
   if (m.rating) kids.push(field('Rate it 1–5', pick([1, 2, 3, 4, 5].map(x => [x, String(x)]), f.rating, v => { f.rating = +v; })));

@@ -4,6 +4,7 @@
 import { keyOf, hm } from './util.js';
 import * as ST from './store.js';
 import * as SH from './shifts.js';
+import { shiftTitle } from './places.js';
 const FIRED = 'citrus.notified';
 const fired = () => { try { return JSON.parse(localStorage.getItem(FIRED) || '{}'); } catch { return {}; } };
 function mark(k) { const f = fired(), cut = Date.now() - 3 * 864e5; for (const [x, t] of Object.entries(f)) if (t < cut) delete f[x]; f[k] = Date.now(); try { localStorage.setItem(FIRED, JSON.stringify(f)); } catch {} }
@@ -12,7 +13,7 @@ export function due({ s, model, blocks, briefLines, now = new Date() }) {
   if (!ST.setting(s, 'notify')) return [];
   const k = keyOf(now), m = now.getHours() * 60 + now.getMinutes(), out = [], d = SH.dayOf(model, k);
   const briefAt = d.kind === 'work' && d.start != null ? Math.max(0, d.start - ST.setting(s, 'briefAt')) : 480;
-  if (m >= briefAt && m < briefAt + 90) out.push({ key: `brief-${k}`, title: d.kind === 'work' ? `${d.label || d.code} ${hm(d.start)}–${hm(d.end)}` : 'Good morning', body: briefLines.slice(0, 4).join('\n') || 'Your day in Citrus.' });
+  if (m >= briefAt && m < briefAt + 90) out.push({ key: `brief-${k}`, title: d.kind === 'work' ? `${shiftTitle(d)} ${hm(d.start)}–${hm(d.end)}` : 'Good morning', body: briefLines.slice(0, 4).join('\n') || 'Your day in Citrus.' });
   for (const b of blocks.filter((x) => x.date === k && x.status === 'accepted')) if (m >= b.start - 5 && m < b.start + 2) out.push({ key: `blk-${b.id}`, title: `${b.title} at ${hm(b.start)}`, body: `${b.end - b.start} min planned` });
   const f = fired(); return out.filter((n) => !f[n.key]);
 }

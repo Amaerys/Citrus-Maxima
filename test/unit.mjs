@@ -134,7 +134,7 @@ await t('registry links', () => {
   assert.equal(RG.appUrl('mandarin'), 'https://opus.citrusgrove.dev/');
   const dl = RG.deepLink('yuzu', 'https://amaerys.github.io/yuzu/?do=review', null);
   assert.ok(dl.startsWith('https://yuzu.citrusgrove.dev/'), dl); assert.match(dl, /from=citrus/); assert.match(dl, /do=review/);
-  assert.equal(RG.deepLink('dragonfruit', '', null), '');   // lives in the Claude app, no address of its own
+  assert.equal(RG.deepLink('dragonfruit', '', null), 'https://dragonfruit.citrusgrove.dev/?from=citrus');
   assert.ok(!RG.familyApps().some((a) => a.id === 'mephisto' || a.id === 'citrus'));
 });
 
@@ -243,7 +243,7 @@ await t('deleted apps: gone from the family, links go to Yuzu, old goals follow'
   assert.equal(RG.liveId('bassiet'), 'yuzu'); assert.equal(RG.liveId('mandarin'), 'mandarin');
   const s = ST.normalize({ goals: { g: { id: 'g', name: 'USMLE', app: 'bassiet', u: 5 } }, blocks: { b: { id: 'b', app: 'kumquat', u: 5 } } });
   assert.equal(s.goals.g.app, 'yuzu'); assert.equal(s.blocks.b.app, 'yuzu'); assert.equal(s.goals.g.u, 5);
-  assert.ok(RG.familyApps().filter((a) => a.url).every((a) => a.logo === `${a.url}icons/icon-192.png`), 'each kept app shows its own icon');
+  assert.ok(RG.familyApps().filter((a) => a.url).every((a) => a.logo === `${a.url}icons/icon-192.png` || a.logo === `./icons/apps/${a.id}.png`), 'each kept app shows its own icon');
   assert.equal(IB.pending(ST.blank(), { kumquat: SS.clean({ app: 'kumquat', inbox: [{ id: 'x', title: 'old' }] }) }).length, 0, 'a deleted app cannot send items');
 });
 

@@ -234,7 +234,7 @@ details.more[open] > summary { margin-bottom: 14px; }
 .constellation .node.stale { opacity: .45; }
 .constellation .badge { fill: var(--seg8); stroke: var(--card); stroke-width: 2; }
 .constellation .badge-t { fill: #fff; font: 800 10px var(--font); }
-.constellation .emo { pointer-events: none; }
+.constellation .emo { pointer-events: none; fill: var(--text); font-weight: 700; }
 .app-chips { margin-top: 6px; }
 .appchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); font-weight: 700; font-size: .85em; cursor: pointer; min-height: 34px; }
 .appchip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 20%, var(--card2)); }
@@ -298,3 +298,9 @@ html[data-motion="off"] *, html[data-motion="off"] *::before { animation: none !
 .yr-m { text-align: start; font-weight: 700; font-size: .86em; } .yr-c { position: relative; height: 34px; border-radius: 9px; background: color-mix(in srgb, currentColor 5%, transparent); display: grid; place-items: center; overflow: hidden; } .yr-c i { position: absolute; inset: 0; } .yr-c b { position: relative; font-size: .84em; font-variant-numeric: tabular-nums; }
 .yr-mark { grid-column: 2 / -1; text-align: start; font-size: .76em; color: var(--muted); padding: 0 0 4px; } .yr-sum { font-size: .82em; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 6px; color: inherit; }
 .yr-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; } .yr-line i { width: 10px; height: 10px; border-radius: 50%; flex: none; } .yr-line .grow { flex: 1; }
+/* 3.4.4: the picture of a place, the "?" */
+.pl-ic { vertical-align: -0.16em; margin-right: 6px; color: var(--orange, #ff7a1a); flex: none; }
+.hint { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: transparent; border: 0; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hint:hover, .hint[aria-expanded="true"] { color: var(--text); } .hint:focus-visible { outline: 2px solid var(--orange, #ff7a1a); outline-offset: -4px; }
+.hint-pop { position: fixed; z-index: 2600; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; background: var(--card); color: var(--text); border: 1px solid var(--line2, var(--line)); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); font-size: 14px; line-height: 1.45; text-align: left; overflow: auto; overscroll-behavior: contain; }
+.hint-pop p { margin: 0 0 8px; } .hint-pop > :last-child { margin-bottom: 0; }

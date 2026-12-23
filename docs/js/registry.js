@@ -38,7 +38,7 @@ export const APPS = [
   A('galen', 'Galen', 'medicine', '', 'History & exam - Galen', '#7fd1b9', '🩺', 'Now a Yuzu deck (Medicine::Clinical)', { removed: true, movedTo: 'yuzu' }),
   A('bassiet', 'Bassiet', 'medicine', '', 'Step 1 - Bassiet', '#e07bff', '🧫', 'Now a Yuzu deck and book', { removed: true, movedTo: 'yuzu' }),
   A('atls', 'ATLS', 'medicine', '', 'Trauma - ATLS', '#ff9f43', '🚑', 'Now a Yuzu deck (Medicine::Clinical)', { removed: true, movedTo: 'yuzu' }),
-  A('dragonfruit', 'Dragonfruit', 'medicine', '', 'ER & OH clinic - Dragonfruit', '#ff4f9a', '🐉', 'ER and occupational health notes, inside Claude', { tab: 'work', inClaude: true }),
+  A('dragonfruit', 'Dragonfruit', 'medicine', 'dragonfruit', 'ER & OH clinic - Dragonfruit', '#ff4f9a', '🐉', 'ER and occupational health notes', { tab: 'work', logo: './icons/apps/dragonfruit.png' }),
   A('kumquat', 'Kumquat', 'science', '', 'Biostatistics - Kumquat', '#ff6a13', '📊', 'Now a Yuzu deck (Medicine::Clinical)', { removed: true, movedTo: 'yuzu' }),
   A('lime', 'Lime', 'tech', 'lime', 'Programming - Lime', '#7bd88f', '💻', 'Programming', { tab: 'study' }),
   // Deleted apps (15/12/2026): Mephisto, Bassiet, and Buffer, Embergine, Galen, ATLS and Kumquat (the Medicine::Clinical wings) are decks

@@ -17,7 +17,9 @@ import * as JU from './mind/journal-ui.js';
 import * as NU from './mind/notes-ui.js';
 import * as KU from './mind/tasks-ui.js';
 import * as TU from './mind/today-ui.js';
-import { rt, syncAll } from './sync.js';
+import { rt, syncAll, model } from './sync.js';
+import * as SH from './shifts.js';
+import { placeKind } from './places.js';
 import { goalsOf } from './planjson.js';
 import * as G from './google.js';
 
@@ -59,7 +61,7 @@ let rawSeen = null;
 const rota = () => { if (rt.shiftsRaw && rt.shiftsRaw !== rawSeen) { rawSeen = rt.shiftsRaw; R.set(rt.shiftsRaw, { keep: false }); } };
 function kinds(date) {
   rota();
-  try { const k = D.dayKind(date); return { kind: k.kind, label: D.KIND_LABEL[k.kind] || 'Day', text: k.shift?.status === 'work' ? D.shiftText(k.shift) : '' }; }
+  try { const k = D.dayKind(date); const d = SH.dayOf(model(), keyOf(date)); return { kind: k.kind, place: placeKind(d), start: d.start ?? null, label: D.KIND_LABEL[k.kind] || 'Day', text: k.shift?.status === 'work' ? D.shiftText(k.shift) : '' }; }
   catch { return { kind: 'unknown', label: 'Rota not known', text: '' }; }
 }
 function cheer(from) {

@@ -1,4 +1,4 @@
-// Across your apps: every app's numbers kept day by day (metricLog), this week against each goal, what is behind, and how a number
+// Across your apps: every app's numbers kept day by day (metricLog), this week, what moved, and how a number
 // moves with your shifts (after a night / night / day / off). Pure.
 import { keyOf, addDays } from './util.js';
 import { byId, isRemoved } from './registry.js';
@@ -38,9 +38,8 @@ export function week(s, now = new Date()) {
   }
   return Object.entries(byApp).map(([app, rows]) => ({ app, name: nameOf(app), rows: rows.sort((a, b) => (a.ok === false ? 0 : 1) - (b.ok === false ? 0 : 1) || a.label.localeCompare(b.label)).slice(0, 4) })).sort((a, b) => a.name.localeCompare(b.name));
 }
-export function behind(s, now = new Date()) {
-  return week(s, now).flatMap((g) => g.rows.filter((r) => r.ok === false).map((r) => ({ ...r, app: g.app, name: g.name, gap: r.lower ? 0.5 : r.goal ? (r.goal - r.v) / r.goal : 1 }))).sort((a, b) => b.gap - a.gap).slice(0, 5);
-}
+/** What you did this week, as good news: a number that moved, never one that did not. */
+export function moved(s, now = new Date()) { return week(s, now).flatMap((g) => g.rows.filter((r) => !r.lower && r.v > 0 && r.ok != null).map((r) => ({ ...r, app: g.app, name: g.name }))).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0)).slice(0, 4); }
 /** Minutes of German really spent in the week from `from`: Yuzu's study minutes and German films, shows and books in MyLibrary. */
 export function germanWeek(s, from) {
   const to = keyOf(addDays(new Date(`${from}T12:00:00`), 7)), sum = (series) => Object.entries(s?.metricLog?.[series] || {}).reduce((t, [d, c]) => t + (d >= from && d < to && +c?.v > 0 ? +c.v : 0), 0);

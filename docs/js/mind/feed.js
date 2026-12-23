@@ -2,6 +2,7 @@
 // journal.json; Citrus only reads it. The note keeps living in its app: change or delete it there and it follows here.
 // { app, kind: 'journal-feed', contract: 1, updatedAt, entries: [{ id, date, at, title, text, mood 1–5, stars 0.5–5, people[], with[], place, url }] }
 // people: named in the note. with: who was on that shift with you (Opus). Nothing here is ever sent anywhere else.
+import { shortName } from '../places.js';
 export const FEED_FILE = 'journal.json';
 export const FEED_APPS = [['mandarin', 'Opus', '🗓️', 'shift notes'], ['sudachi', 'MyLibrary', '📚', 'what you thought of it'], ['orange', 'SinSet', '🦴', 'workout notes'], ['zest', 'Zest', '🍋', 'cooking notes'], ['clementine', 'Sudachi', '🫂', 'outings']];
 export const appName = (id) => FEED_APPS.find(a => a[0] === id)?.[1] || id;
@@ -29,10 +30,12 @@ export function items(feeds, off = [], journal = {}) {
 export const onDay = (list, key) => list.filter(x => x.date === key);
 
 // ───────── one timeline: your pages and the notes, with the same filters
+/** Where a page or note was: the place of a shift under the name Opus uses, whichever way an older page wrote it. */
+const placesOf = (e) => [...(e.places || []), e.shift?.place && shortName(e.shift.place), e.place && (e.app === 'mandarin' ? shortName(e.place) : e.place)].filter(Boolean);
 const low = (x) => String(x || '').toLowerCase();
 /** row: { kind: 'page' | 'note', date, sort, e }. f: { app ('' all, 'citrus' your pages), person, place, mood, month, q, tag } */
 export function timeline(pages, notes, f = {}, textOf = () => '') {
-  const placeOf = (e) => [...(e.places || []), e.shift?.place, e.place].filter(Boolean), words = low(f.q).split(/\s+/).filter(Boolean);
+  const placeOf = placesOf, words = low(f.q).split(/\s+/).filter(Boolean);
   const ok = (e, txt) => (!f.person || [...(e.people || []), ...(e.with || []), ...(e.shift?.with || [])].some(p => low(p) === low(f.person))) && (!f.place || placeOf(e).some(p => low(p) === low(f.place))) && (!f.mood || e.mood === +f.mood)
     && (!f.month || e.date.startsWith(f.month)) && (!f.tag || (e.tags || []).includes(f.tag)) && words.every(w => /^#./.test(w) ? (e.tags || []).includes(w.slice(1)) : /^@./.test(w) ? (e.people || []).some(p => low(p).replace(/\s/g, '_').includes(w.slice(1))) : /^\+./.test(w) ? placeOf(e).some(p => low(p).replace(/\s/g, '_').startsWith(w.slice(1))) : txt.includes(w));
   const rows = [];
@@ -43,7 +46,7 @@ export function timeline(pages, notes, f = {}, textOf = () => '') {
 /** What the filters can hold: [{name, n}] of people, places, moods and months, most used first (months newest first). */
 export function choices(pages, notes) {
   const c = { people: new Map(), places: new Map(), moods: new Map(), months: new Map(), apps: new Map() }, add = (m, k) => { if (k) m.set(k, (m.get(k) || 0) + 1); };
-  for (const e of [...pages, ...notes]) { for (const p of new Set([...(e.people || []), ...(e.with || []), ...(e.shift?.with || [])])) add(c.people, p); for (const p of new Set([...(e.places || []), e.shift?.place, e.place].filter(Boolean))) add(c.places, p); if (e.mood) add(c.moods, e.mood); add(c.months, e.date.slice(0, 7)); add(c.apps, e.app || 'citrus'); }
+  for (const e of [...pages, ...notes]) { for (const p of new Set([...(e.people || []), ...(e.with || []), ...(e.shift?.with || [])])) add(c.people, p); for (const p of new Set(placesOf(e))) add(c.places, p); if (e.mood) add(c.moods, e.mood); add(c.months, e.date.slice(0, 7)); add(c.apps, e.app || 'citrus'); }
   const top = (m) => [...m].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name)));
   return { people: top(c.people), places: top(c.places), moods: [...c.moods].sort((a, b) => b[0] - a[0]).map(([name, n]) => ({ name, n })), months: [...c.months].sort((a, b) => b[0].localeCompare(a[0])).map(([name, n]) => ({ name, n })), apps: top(c.apps) };
 }

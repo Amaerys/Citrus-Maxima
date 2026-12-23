@@ -1,5 +1,6 @@
 // Your shifts come only from Opus (owner, 15/12/2026): Opus publishes shifts.json (by tag `mandarin`) with every day it knows,
 // your corrections and swaps included. This turns it into a day model the planner, the dial and Today use. Pure.
+import { shiftTitle } from './places.js';
 import { keyOf, addDays, fromKey, toMin, isKey, str } from './util.js';
 
 /** shifts.json → { me, days: { 'YYYY-MM-DD': Day }, updatedAt }. Day: { kind: work|off|leave|unknown, code, label, site, start, end, overnight, with[] } */
@@ -9,7 +10,7 @@ export function parse(raw) {
     if (!d || !isKey(d.date)) continue;
     const kind = ['work', 'off', 'leave'].includes(d.kind) ? d.kind : 'unknown';
     const s = toMin(d.start), e = toMin(d.end);
-    const day = { date: d.date, kind, code: str(d.code, 20), label: str(d.label || d.code, 50), site: str(d.site, 40), place: str(d.place, 24), type: str(d.type, 6), with: (Array.isArray(d.with) ? d.with : []).slice(0, 12).map((x) => str(x, 30)).filter(Boolean), corrected: !!d.corrected };
+    const day = { date: d.date, kind, code: str(d.code, 20), label: str(d.label || d.code, 50), site: str(d.site, 40), place: str(d.place, 24), type: str(d.type, 6), with: (Array.isArray(d.with) ? d.with : []).slice(0, 12).map((x) => str(x, 30)).filter(Boolean), corrected: !!d.corrected, overtime: d.overtime === true || (d.overtime && typeof d.overtime === 'object' ? { label: str(d.overtime.label, 50), site: str(d.overtime.site, 40), start: toMin(d.overtime.start), end: toMin(d.overtime.end) } : false) };
     if (kind === 'work' && s != null && e != null) { day.start = s; day.overnight = !!d.overnight || e <= s; day.end = day.overnight ? e + 1440 : e; }
     else if (kind === 'work') day.kind = 'work';
     days[d.date] = day;
@@ -17,8 +18,7 @@ export function parse(raw) {
   const knownTo = isKey(raw?.knownTo) ? raw.knownTo : '';   // the last day the rota covers (Opus 2.8); older files don't say
   return { me: raw?.me?.name ? str(raw.me.name, 40) : '', days, knownTo, updatedAt: str(raw?.updatedAt, 30) };
 }
-/** What you call the place you work that day, as Opus shows it (since 2.15). An older file has only the rota code and the long name. */
-export const placeOf = (d) => d?.place || (/^upper village/i.test(d?.site || '') ? 'UPV' : /^lower village/i.test(d?.site || '') ? 'LPV' : /^upper office/i.test(d?.site || '') ? 'UPO' : /^lower office/i.test(d?.site || '') ? 'LPO' : d?.site || d?.code || '');
+export { placeOf, shiftTitle } from './places.js';   // the place as Opus names it
 export const dayOf = (model, k) => model?.days?.[k] || { date: k, kind: 'unknown', code: '', label: '' };
 /** The rota isn't loaded that far: not a day off, simply not known yet. */
 export const beyond = (model, k) => !!model?.knownTo && k > model.knownTo && !model.days?.[k];
@@ -41,7 +41,7 @@ export function busy(model, k, set) {
   if (tail) out.push({ kind: 'shift', start: 0, end: Math.min(1440, tail + buf), label: 'end of last night' });
   let sleep = set.sleep ?? 1380;
   if (d.kind === 'work' && d.start != null) {
-    out.push({ kind: 'shift', start: d.start - buf, end: Math.min(1440, d.end + buf), label: d.label || d.code });
+    out.push({ kind: 'shift', start: d.start - buf, end: Math.min(1440, d.end + buf), label: shiftTitle(d) });
     if (isNight(d)) out.push({ kind: 'rest', start: Math.max(0, d.start - 240), end: d.start - buf, label: 'rest before the night' });
     else if (d.end + buf > sleep - 60) sleep = Math.min(1440, d.end + buf + 90);   // home late: wind down, then sleep
   }

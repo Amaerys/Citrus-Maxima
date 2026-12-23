@@ -440,3 +440,4 @@ details.adv > summary {cursor: pointer; color: var(--muted); font-weight: 600; p
 .who[data-who] { cursor: pointer; }
 .pick.energy .bolts, .bolts { letter-spacing: -.42em; margin-right: .42em; font-size: .86em; }
 .segbar { max-width: 100%; } @media (max-width: 420px) { .segbar .seg { display: flex; max-width: 100%; } .segbar .seg button { flex: 1 1 auto; min-width: 0; padding-left: 5px; padding-right: 5px; font-size: 13px; } }
+.ask { display: flex; align-items: flex-start; gap: 4px; } .ask .prompt { min-width: 0; } .ask .btn { flex: none; margin-top: 6px; color: var(--muted); }

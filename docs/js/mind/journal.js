@@ -3,6 +3,7 @@
 // An entry: {id, date, method, text, answers, mood 1–5, energy 1–5, rating, scores, tags[], people[], places[], aimIds[], createdAt, at}.
 // #tag, @person and +place written anywhere in an entry are picked up as its tags, people and places.
 import { keyOf, fromKey, addDays, startOfDay, uid, fmtDate, DAY_NAMES, MONTHS } from './util.js';
+import { question } from './prompts.js';
 import { AREAS, weekStartOf } from './mind.js';
 import { appName } from './feed.js';
 
@@ -120,25 +121,13 @@ export function streakLine(st) {
 }
 
 // ════════════════════════════════════════ prompts that know your shifts
-const PROMPTS = {
-  postnight: ['You are coming off a night. How did it go, and how do you feel now that it is over?', 'After the night: one thing you handled well, one thing you want to let go of before you sleep.'],
-  'first-night': ['Nights start tonight. What do you need to sort before you disappear into them?', 'Before the night run: what would make these nights easier on you?'],
-  night: ['Between nights. How are you holding up — sleep, food, mood?', 'Mid-run of nights: what is keeping you going?'],
-  day: ['A long day on shift. One thing that went well, one you would do differently.', 'After twelve hours: what is still on your mind from the ward?'],
-  evening: ['An evening shift ahead or behind you. What did today hold before it?'],
-  beforeNights: ['Your nights start tomorrow. How do you want to spend today?', 'Last free day before the nights: what would make it feel like rest?'],
-  off: ['A day off. What would make it feel like rest?', 'Nothing on the rota today. What did you do with the space?'],
-  leave: ['On leave. What are you noticing now that the rota has stopped?'],
-  unknown: ['What is on your mind?', 'How was today, honestly?'],
-};
-/** The prompt for now: {kind, text, method}. `days`: {today, tomorrow} dayKind results from day.js (kind strings). */
-export function promptFor(now = new Date(), days = {}, s = null) {
+/** The question for now: {kind, text, method}. `days`: {today, tomorrow} dayKind results from day.js (kind strings), place, start; more: "Another question". */
+export function promptFor(now = new Date(), days = {}, s = null, more = 0) {
   const k = days.today || 'unknown', tomorrow = days.tomorrow || 'unknown', hr = now.getHours();
   let kind = k;
   if ((k === 'off' || k === 'leave' || k === 'unknown') && tomorrow === 'first-night') kind = 'beforeNights';
   if (k === 'postnight' && tomorrow !== 'first-night' && hr >= 17) kind = 'off';
-  const list = PROMPTS[kind] || PROMPTS.unknown, text = list[(now.getDate() + (s ? rec(s.journal).length : 0)) % list.length];
-  return { kind, text, method: 'journal' };
+  return { kind, text: question(kind, { place: days.place, at: hr * 60 + now.getMinutes(), start: days.start }, now, more), method: 'journal' };
 }
 /** Which method fits right now (weekend: close the week; a new month: the wheel; evening: check-in; morning: gratitude). */
 export function suggestMethod(s, now = new Date()) {

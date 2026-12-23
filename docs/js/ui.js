@@ -1,6 +1,6 @@
 // Shared UI pieces: cards, buttons, sheets (modal, focus kept inside, Esc / Back / pad B close the top one), opening an app.
 import { h, toast } from './util.js';
-import { byId, deepLink, liveId } from './registry.js';
+import { deepLink, liveId } from './registry.js';
 import { rt } from './sync.js';
 
 export const card = (attrs, ...kids) => h('section', { class: `card ${attrs?.class || ''}`, ...(attrs || {}), class: `card ${attrs?.class || ''}`.trim() }, ...kids);
@@ -15,7 +15,7 @@ export function openApp(app, actionUrl = '') {
   app = liveId(app);
   if (app === 'mind') { document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'mind' })); return; }   // Mind lives inside Citrus
   const u = deepLink(app, actionUrl, rt.statuses[app]);
-  if (!u) { const a = byId(app); toast(a?.inClaude ? `${a.name} opens inside the Claude app` : 'That app has no address yet'); return; }
+  if (!u) { toast('That app has no address yet'); return; }
   window.open(u, '_blank', 'noopener');
 }
 const stack = [];

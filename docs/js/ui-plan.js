@@ -47,7 +47,7 @@ function dayCard(k, day, now) {
   const d = SH.dayOf(model(), k), date = fromKey(k), today = keyOf(now);
   const acc = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped');
   const rows = [
-    ...(d.kind === 'work' && d.start != null ? [{ t: d.start, el: h('div', { class: 'blk shift' }, h('span', { class: 't' }, `${hm(d.start)}–${hm(d.end)}`), h('span', { class: 'grow' }, d.label || d.code, d.with?.length ? h('span', { class: 'tiny dim' }, ` · with ${d.with.join(', ')}`) : null)) }] : []),
+    ...(d.kind === 'work' && d.start != null ? [{ t: d.start, el: h('div', { class: 'blk shift' }, h('span', { class: 't' }, `${hm(d.start)}–${hm(d.end)}`), h('span', { class: 'grow' }, SH.shiftTitle(d), d.with?.length ? h('span', { class: 'tiny dim' }, ` · with ${d.with.join(', ')}`) : null)) }] : []),
     ...(rt.events[k] || []).map((e) => ({ t: e.start, el: h('div', { class: 'blk ev' }, h('span', { class: 't' }, `${hm(e.start)}–${hm(e.end)}`), h('span', { class: 'grow' }, e.title)) })),
     ...acc.map((b) => ({ t: b.start, el: h('div', { class: `blk ${b.status}`, style: { '--c': colorOf(b) } }, h('span', { class: 't' }, `${hm(b.start)}–${hm(b.end)}`), h('span', { class: 'grow' }, b.title),
       b.status === 'done' ? chip('done ✓', 'ok') : k <= today ? btn('Done', () => update((s) => ST.put(s, 'blocks', { ...b, status: 'done' })), 'sm ghost') : null,

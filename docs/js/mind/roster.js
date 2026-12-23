@@ -3,7 +3,7 @@
 // (`id:<staff id>` or `name:<lower-case name>`) with a legend code or only the kind of day, and the GP legend with hours.
 // This module keeps the last copy on this device (so Bergamot works offline) and answers "what is X doing on day D?".
 import { keyOf } from './util.js';
-import { placeOf } from '../shifts.js';
+import { placeOf, pictureOf } from '../places.js';
 
 const KEY = 'citrus.mind.shifts';
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -29,7 +29,7 @@ export function clean(j) {
     const kind = ['work', 'off', 'leave', 'other', 'unknown'].includes(d.kind) ? d.kind : 'unknown';
     const x = { date: d.date, kind, code: str(d.code, 12) };
     if (kind === 'work') { Object.assign(x, { type: str(d.type, 4), site: str(d.site, 60), label: str(d.label, 60) }); const a = mins(d.start), b = mins(d.end); if (a != null && b != null && a !== b) { x.start = a; x.end = b <= a ? b + 1440 : b; }
-      x.place = str(d.place, 40); x.part = str(d.part, 10); x.team = (Array.isArray(d.team) ? d.team : []).slice(0, 30).map(n => str(n, 80)).filter(Boolean); }
+      x.overtime = d.overtime === true; x.place = str(d.place, 40); x.part = str(d.part, 10); x.team = (Array.isArray(d.team) ? d.team : []).slice(0, 30).map(n => str(n, 80)).filter(Boolean); }
     if (kind === 'leave') x.label = str(d.label, 40);
     days[d.date] = x;
   }
@@ -73,7 +73,7 @@ export function shiftCard(date) {
   const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''}`, t = d.type || typeOf(d.code);
   let team = d.team || [];
   if (!team.length && d.start != null) team = people().filter(p => { if (p.unit !== 'gp') return false; const x = shiftOf(p.key, k); return x?.kind === 'work' && x.site && x.site === d.site && x.start != null && Math.min(x.end, d.end) - Math.max(x.start, d.start) > 60; }).map(p => p.name);
-  return { place: d.place || d.site || d.code || '', part: d.part || { D: 'Day', E: 'Eve', N: 'Night' }[t] || '', hours: d.start != null ? `${hm(d.start)}–${hm(d.end)}` : '', with: team };
+  return { place: placeOf(d), pic: pictureOf(d), part: d.part || { D: 'Day', E: 'Eve', N: 'Night' }[t] || '', hours: d.start != null ? `${hm(d.start)}–${hm(d.end)}` : '', with: team };
 }
 export const person = (key) => people().find(p => p.key === key) || null;
 export const unitOf = (key) => S()?.roster[key]?.unit || '';

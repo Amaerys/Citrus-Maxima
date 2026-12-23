@@ -15,7 +15,7 @@ A static app with no server and no build step: `docs/` is the site. Data lives i
 
 - `docs/js/registry.js`: every app of the family, with its name, address, colour and Drive folder. A renamed app keeps its old internal id there, because its Drive folder is found by it.
 - `docs/js/mind/`: the Mind tab, formerly an app called Bergamot.
-- Dragonfruit has no address: it runs inside Claude.
+- Dragonfruit lives at dragonfruit.citrusgrove.dev. If its status names another version (`extra.also`), Citrus shows that as a small second link.
 
 ## Google
 
@@ -24,6 +24,11 @@ One Google client serves every app. It needs `https://citrus.citrusgrove.dev` un
 Version 2 (rota parser, team, career and their tests) is in the history, at commit 91aa160.
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
+
+## 3.4.4 (23/12/2026)
+- The question on today's page fits the place you work and the time of the shift, with a new one every day and "Another question" beside it (`js/mind/prompts.js`, `js/places.js`). Places have the short names and pictures of Opus. `test/places.mjs`.
+- "Behind" is gone. A working day shows no goals; a day off shows only what moved this week.
+- Dragonfruit has its drawn logo and opens its own address. The typing signs of the writing sheet wait behind a "?" (`js/hint.js`).
 
 ## 3.4.3 (23/12/2026)
 - Signing in to Google from the installed app no longer comes back to the same button: a tap never asks Google to stay silent, a "no" that Google's own page can solve goes on to that page once, and anything else is said in plain words. The button at the top signs in. `test/signin.mjs`.

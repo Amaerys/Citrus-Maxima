@@ -2,6 +2,7 @@
 // as text, only https links survive, numbers are checked. `lines()` turns one app's status into the few lines Today shows.
 import { str, num, isKey, keyOf, addDays, fromKey, daysBetween, dm } from './util.js';
 import { byId } from './registry.js';
+import { shiftTitle } from './places.js';
 import { cleanDates } from './dates.js';
 
 const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
@@ -44,7 +45,7 @@ const names = (list, n = 3) => list.slice(0, n).join(', ') + (list.length > n ? 
 const READERS = {
   mandarin(st, now) {   // Opus
     const e = X(st), out = [], t = e.today || {}, tm = e.tomorrow || {};
-    const say = (d, w) => d.kind === 'work' ? `${w}: ${str(d.label || d.code, 40)}${d.start ? ` ${d.start}–${d.end}` : ''}` : d.kind === 'leave' ? `${w}: ${str(d.label || 'leave', 30)}` : d.kind === 'off' ? `${w}: off` : '';
+    const say = (d, w) => d.kind === 'work' ? `${w}: ${str(shiftTitle(d), 40)}${d.start ? ` ${d.start}–${d.end}` : ''}` : d.kind === 'leave' ? `${w}: ${str(d.label || 'leave', 30)}` : d.kind === 'off' ? `${w}: off` : '';
     if (fresh(st, now)) { const a = say(t, 'Today'), b = say(tm, 'Tomorrow'); if (a) out.push(a); if (b) out.push(b); }
     if (num(e.weekHours) != null) out.push(`${e.weekHours}h rostered this week${e.weekCap ? ` of ${e.weekCap}h` : ''}`);
     return { lines: out, score: t.kind === 'work' ? 70 : 35 };
@@ -59,7 +60,7 @@ const READERS = {
   },
   calamansi(st) {   // Broom
     const e = X(st), out = []; const due = arr(e.chores, 8).filter((c) => c && c.title && (+c.late > 0 || /today|now|overdue/i.test(c.status || '')));
-    if (due.length) out.push(`Chores: ${names(due.map((c) => `${str(c.title, 30)}${+c.late > 0 ? ` (${c.late}d late)` : ''}`))}`);
+    if (due.length) out.push(`Chores: ${names(due.map((c) => str(c.title, 30)))}`);
     const bills = arr(e.bills, 5).filter((b) => b && b.title && isKey(b.due) && daysBetween(new Date(), fromKey(b.due)) <= 3);
     if (bills.length) out.push(`Bills due: ${names(bills.map((b) => `${str(b.title, 24)} ${dm(b.due)}`))}`);
     const need = arr(e.supplies?.need, 6).map((x) => str(x?.name || x, 20)).filter(Boolean); if (need.length) out.push(`Running low: ${names(need)}`);
@@ -118,8 +119,10 @@ export function lines(st, now = new Date()) {
   const minutes = asksToday(st, now).reduce((t, a) => t + a.minutes, 0) || (fresh(st, now) && !st.today?.done ? (st.next?.minutes || 0) : 0);
   return { lines: r.lines.slice(0, 3), score: r.score, minutes };
 }
+/** A second way in that an app names itself (extra.also): shown small beside Open until the app drops it. */
+export function also(st) { const a = st?.extra?.also, url = https(a?.url); return url && /^https:\/\/claude\.ai\//.test(url) ? { label: str(a.label, 40) || 'The other version', url } : null; }
 /** Name, colour and logo, from the registry first (so renamed apps show their new names), then the status. */
 export function meta(app, st) {
   const a = byId(app);
-  return { id: app, name: a?.name || st?.title || app, color: a?.color || st?.color || '#9aa0b1', icon: a?.icon || (st?.title || app)[0].toUpperCase(), logo: a?.logo || '' };
+  return { id: app, name: a?.name || st?.title || app, color: a?.color || st?.color || '#9aa0b1', icon: (a?.name || st?.title || app)[0].toUpperCase(), logo: a?.logo || '' };
 }

@@ -5,6 +5,7 @@ import { rt, update, model, suggestions } from './sync.js';
 import * as ST from './store.js';
 import * as SS from './status.js';
 import * as SH from './shifts.js';
+import * as PL from './places.js';
 import * as IN from './insights.js';
 import * as RV from './reviews.js';
 import * as INB from './inbox.js';
@@ -30,8 +31,8 @@ function hero(now) {
   const blocks = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped');
   const sug = suggestions(1, now).days[k]?.blocks || [];
   const d = SH.dayOf(m, k);
-  const big = f.when === 'tail' ? `${f.day.label || f.day.code}` : f.when === 'now' || f.when === 'later' ? `${d.label || d.code}` : f.when === 'leave' ? (d.label || 'Leave') : SH.tailEnd(m, k) ? 'Off, after a night' : d.kind === 'work' ? 'Shift done' : SH.beyond(m, k) ? 'Rota not loaded' : d.kind === 'unknown' ? 'No shift info yet' : 'Day off';
-  const sub = f.when === 'tail' ? `since yesterday · until ${hm(f.endsAt)}` : (f.when === 'now' || f.when === 'later') && d.start != null ? `${hm(d.start)}–${hm(d.end)} · ${fmtDur(d.end - d.start)}${d.with?.length ? ` · with ${d.with.slice(0, 3).join(', ')}` : ''}` : f.when === 'tomorrow' && f.day.kind === 'work' && f.day.start != null ? `Tomorrow ${f.day.label || f.day.code} ${hm(f.day.start)}–${hm(f.day.end)}` : f.when === 'tomorrow' && f.day.kind === 'leave' ? 'Tomorrow: leave' : f.when === 'tomorrow' && f.day.kind === 'off' ? 'Tomorrow: off' : f.when === 'tomorrow' && SH.beyond(m, keyOf(addDays(now, 1))) ? 'Tomorrow: the next rota is not in Opus yet' : '';
+  const big = f.when === 'tail' ? SH.shiftTitle(f.day) : f.when === 'now' || f.when === 'later' ? SH.shiftTitle(d) : f.when === 'leave' ? (d.label || 'Leave') : SH.tailEnd(m, k) ? 'Off, after a night' : d.kind === 'work' ? 'Shift done' : SH.beyond(m, k) ? 'Rota not loaded' : d.kind === 'unknown' ? 'No shift info yet' : 'Day off';
+  const sub = f.when === 'tail' ? `since yesterday · until ${hm(f.endsAt)}` : (f.when === 'now' || f.when === 'later') && d.start != null ? `${hm(d.start)}–${hm(d.end)} · ${fmtDur(d.end - d.start)}${d.with?.length ? ` · with ${d.with.slice(0, 3).join(', ')}` : ''}` : f.when === 'tomorrow' && f.day.kind === 'work' && f.day.start != null ? `Tomorrow ${SH.shiftTitle(f.day)} ${hm(f.day.start)}–${hm(f.day.end)}` : f.when === 'tomorrow' && f.day.kind === 'leave' ? 'Tomorrow: leave' : f.when === 'tomorrow' && f.day.kind === 'off' ? 'Tomorrow: off' : f.when === 'tomorrow' && SH.beyond(m, keyOf(addDays(now, 1))) ? 'Tomorrow: the next rota is not in Opus yet' : '';
   // next up: the next accepted block, else the next suggestion, else the shift
   const nextB = [...blocks, ...sug].filter((b) => b.end > nm).sort((a, b) => a.start - b.start)[0];
   const next = nextB ? h('div', { class: 'next' }, h('span', { class: 'next-k' }, nextB.start <= nm ? 'Now' : `Next ${hm(nextB.start)}`), h('b', {}, nextB.title), h('span', { class: 'dim' }, ` ${fmtDur(nextB.end - nextB.start)}`),
@@ -43,7 +44,7 @@ function hero(now) {
     h('div', { class: 'hero-grid' },
       h('div', {},
         h('div', { class: 'hero-date' }, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`),
-        h('div', { class: 'hero-big' }, big), sub ? h('div', { class: 'hero-sub' }, sub) : null, progress,
+        h('div', { class: 'hero-big' }, PL.placeIcon(f.when === 'tail' ? f.day : ['now', 'later'].includes(f.when) ? d : {}, 26), big), sub ? h('div', { class: 'hero-sub' }, sub) : null, progress,
         !shiftKnown ? h('p', { class: 'small dim' }, 'Your shifts come from Opus. Open Opus once and sign in; Citrus picks them up here.') : null),
       dial({ model: m, date: now, set: setOf(rt.s), events: rt.events[k] || [], blocks, suggestions: sug, now, colorOf })),
     next);
@@ -51,7 +52,7 @@ function hero(now) {
 function appCard(id, info, now) {
   const st = rt.statuses[id], meta = SS.meta(id, st), acts = (st?.actions || []).slice(0, 3);
   return card({ class: 'app-card', style: { '--c': meta.color } },
-    h('div', { class: 'card-h' }, h('div', { class: 'app-h' }, appLogo(meta, 26), h('h2', {}, meta.name)), info.minutes ? chip(`${info.minutes} min`, 'soft') : null),
+    h('div', { class: 'card-h' }, h('div', { class: 'app-h' }, appLogo(meta, 26), h('h2', {}, meta.name)), info.minutes && id !== 'mandarin' ? chip(`${info.minutes} min`, 'soft') : null),
     h('ul', { class: 'lines' }, ...info.lines.map((l) => h('li', {}, l))),
     h('div', { class: 'row wrap acts' }, ...acts.map((a) => btn(a.label, () => openApp(id, a.url), 'sm')), btn('Open', () => openApp(id), 'sm ghost')));
 }
@@ -110,10 +111,13 @@ export function todayPlanCard(now) {
 }
 export function acrossCard({ compact = false } = {}) {
   const wk = IN.week(rt.s); if (!wk.length) return null;
-  const late = IN.behind(rt.s), m = model(), fx = IN.shiftEffects(rt.s, (k) => SH.kindOf(m, k));
-  if (compact) return card({}, title('Across your apps'), late.length ? h('div', { class: 'small' }, `Behind: ${late.slice(0, 3).map((r) => `${r.name} · ${r.label} ${IN.valueText(r)}`).join(' · ')}`) : h('div', { class: 'small' }, 'Everything is on track this week ✓'), fx[0] ? h('div', { class: 'tiny dim' }, IN.effectLine(fx[0])) : null);
-  return card({ class: 'across' }, title('Across your apps · this week'),
-    ...wk.map((g) => h('div', { class: 'ac-app' }, h('div', { class: 'tiny dim' }, g.name), h('div', { class: 'chips' }, ...g.rows.map((r) => chip(`${r.label} ${IN.valueText(r)}${r.ok ? ' ✓' : ''}`, r.ok === false ? 'bad' : r.ok ? 'ok' : ''))))),
+  const m = model(), fx = IN.shiftEffects(rt.s, (k) => SH.kindOf(m, k)), num = (r) => `${Math.round(r.v * 10) / 10}${r.unit && r.unit.length < 9 ? ` ${r.unit}` : ''}`;
+  if (compact) {   // good news only, and nothing at all on a working day
+    const good = IN.moved(rt.s); if (SH.dayOf(m, keyOf(new Date())).kind === 'work' || (!good.length && !fx[0])) return null;
+    return card({}, title('This week'), good.length ? h('ul', { class: 'lines' }, ...good.map((r) => h('li', {}, `${r.label.replace(/ this week$/i, '')}: ${num(r)}${r.ok ? ', done' : ''}`))) : null, fx[0] ? h('div', { class: 'tiny dim' }, IN.effectLine(fx[0])) : null);
+  }
+  return card({ class: 'across' }, title('Across your apps, this week'),
+    ...wk.map((g) => h('div', { class: 'ac-app' }, h('div', { class: 'tiny dim' }, g.name), h('div', { class: 'chips' }, ...g.rows.map((r) => chip(`${r.label} ${num(r)}`, r.ok ? 'ok' : ''))))),
     fx.length ? h('div', { class: 'ac-fx' }, h('div', { class: 'tiny dim' }, 'With your shifts (last 60 days)'), ...fx.map((e) => h('div', { class: 'small' }, IN.effectLine(e)))) : h('div', { class: 'tiny dim' }, 'Shift patterns appear once your apps have a few weeks of history.'));
 }
 export function reviewsCard({ compact = false } = {}) {
@@ -134,7 +138,7 @@ export function renderToday(now = new Date(), { top = 5 } = {}) {
   add(datesCard(now), ST.setting(rt.s, 'pushDates') === null ? 90 : 58);
   add(todayPlanCard(now), 66);
   for (const a of familyApps()) { const st = rt.statuses[a.id]; if (!st) continue; const info = SS.lines(st, now); if (!info.lines.length) continue; add(appCard(a.id, info, now), info.score + Math.min(15, info.minutes / 6)); }
-  add(acrossCard({ compact: true }), IN.behind(rt.s).length ? 52 : 20);
+  add(acrossCard({ compact: true }), 20);
   for (const m of MIND.todayCards(now)) add(m.el, m.score);   // Mind: today's page, habits due, tasks, how the day felt, on this day, pinned notes
   add(reviewsCard({ compact: true }), RV.current(rt.reviews).some((r) => r.needsYou.length) ? 62 : 18);
   ranked.sort((a, b) => b.score - a.score);
