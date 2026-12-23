@@ -15,7 +15,9 @@
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "share_target": { "action": "./", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
   "shortcuts": [
+    { "name": "Type or search", "url": "./?do=box", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Today", "url": "./?do=today", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Plan", "url": "./?do=plan", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Apps", "url": "./?do=apps", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }

@@ -39,7 +39,7 @@ export function countEntries(data) {
   for (const [k, v] of Object.entries(src)) if (!skip.has(k)) n += Array.isArray(v) ? v.length : obj(v) ? Object.keys(v).length : 0;
   return n;
 }
-async function readApp(G, src) {
+export async function readApp(G, src) {
   const dir = await G.tagged(src.id); if (!dir) return { why: 'not on your Drive yet' };
   const files = (await G.children(dir)).sort(newest), first = (test) => files.find((f) => test(f.name));
   if (src.how === 'latest') {

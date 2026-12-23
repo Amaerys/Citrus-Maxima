@@ -6,7 +6,8 @@ import * as B from './backup.js';
 import * as MS from './mind/store.js';
 import * as MSY from './mind-sync.js';
 import { byId, site } from './registry.js';
-import { rt, update, backupNow, backupList } from './sync.js';
+import { rt, update, updateMore, backupNow, backupList } from './sync.js';
+import * as MO from './more.js';
 import { card, title, btn, chip, sheet } from './ui.js';
 
 let list = null, busy = '';
@@ -52,13 +53,14 @@ function inside(b, id) {
 }
 /** Citrus and Mind: the choice, with what is newer said first. */
 function ownSheet(b) {
-  const c = b.apps.citrus?.data, m = b.apps.mind?.data, nowAt = Math.max(B.lastChange(rt.s), +MS.get().updatedAt || 0), then = Math.max(B.lastChange(c), +m?.updatedAt || 0), older = nowAt > then; let close = () => {};
+  const { more, ...own } = b.apps.citrus?.data || {}, c = b.apps.citrus ? own : null, m = b.apps.mind?.data, nowAt = Math.max(B.lastChange(rt.s), MO.lastChange(rt.more), +MS.get().updatedAt || 0), then = Math.max(B.lastChange(c), MO.lastChange(more), +m?.updatedAt || 0), older = nowAt > then; let close = () => {};
   const go = (merge) => {
-    close(); const before = rt.s, mindBefore = MS.get();
+    close(); const before = rt.s, moreBefore = rt.more, mindBefore = MS.get();
     if (c) update((s) => (merge ? ST.merge(s, c) : B.putBack(s, c)));
+    if (more) updateMore((x) => (merge ? MO.merge(x, more) : MO.putBack(x, more)));
     if (m) MS.replaceState(merge ? MS.mergeStates(MS.get(), m) : m, { bump: true });
     document.dispatchEvent(new Event('citrus:render'));
-    toast(merge ? 'Merged into what you have' : 'Restored', 'ok', { label: 'Undo', run: () => { if (c) update((s) => B.putBack(s, before)); if (m) { if (!MS.undoReplace()) MS.replaceState(mindBefore, { bump: true }); } document.dispatchEvent(new Event('citrus:render')); toast('Back as it was'); } });
+    toast(merge ? 'Merged into what you have' : 'Restored', 'ok', { label: 'Undo', run: () => { if (c) update((s) => B.putBack(s, before)); if (more) updateMore((x) => MO.putBack(x, moreBefore)); if (m) { if (!MS.undoReplace()) MS.replaceState(mindBefore, { bump: true }); } document.dispatchEvent(new Event('citrus:render')); toast('Back as it was'); } });
   };
   const row2 = (l, x, y) => [h('b', {}, l), h('span', {}, String(x)), h('span', {}, String(y))], n = (s, k) => Object.keys(s?.[k] || {}).length, mine = MSY.strip(MS.get());
   close = sheet('Restore Citrus and Mind?', [

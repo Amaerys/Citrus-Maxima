@@ -7,11 +7,14 @@ import { cleanDates } from './dates.js';
 
 const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 const https = (u) => { const s = String(u || ''); return /^https:\/\/[^\s]+$/.test(s) ? s.slice(0, 400) : ''; };
+/** Words from another app without its emoji: Citrus draws its own marks. */
+const bare = (s) => String(s ?? '').replace(/(?!\d|[#*©®™])\p{Extended_Pictographic}[\ufe0f\u200d\u{1f3fb}-\u{1f3ff}]*|[\u{1f1e6}-\u{1f1ff}\ufe0f\u200d]/gu, '').replace(/ {2,}/g, ' ').trim();
+const clear = (o, d = 0) => (typeof o === 'string' ? (/^https?:/.test(o) ? o : bare(o)) : !o || typeof o !== 'object' || d > 6 ? o : Array.isArray(o) ? o.map((x) => clear(x, d + 1)) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'id' || k === 'url' || k === 'taken' ? v : clear(v, d + 1)])));
 const TIME = /^\d{2}:\d{2}$/;
 
 /** A status file → a clean object. Unknown fields are dropped; `extra` is kept raw but only read through the helpers below. */
 export function clean(raw, folderApp = '') {
-  if (!raw || typeof raw !== 'object') return null;
+  if (!raw || typeof raw !== 'object') return null; raw = clear(raw);
   const app = str(raw.app, 30).toLowerCase() || folderApp;
   if (!/^[a-z][a-z0-9-]{0,29}$/.test(app)) return null;
   const metrics = arr(raw.metrics, 12).filter((m) => m && m.key && num(m.value) != null).map((m) => ({ key: str(m.key, 40), label: str(m.label || m.key, 50), value: +m.value, goal: num(m.goal), unit: str(m.unit, 14), date: isKey(m.date) ? m.date : '' }));
@@ -70,7 +73,7 @@ const READERS = {
     const e = X(st), out = [];
     if (fresh(st, now)) {
       const ml = arr(e.meals?.today, 6).filter((m) => m && m.title && !m.done); if (ml.length) out.push(`Meals: ${ml.slice(0, 3).map((m) => `${str(m.label, 12)} ${str(m.title, 30)}`).join(' · ')}`);
-      const n = e.nutrition?.today; if (n && +n.goal?.protein) out.push(`Protein ${Math.round(+n.protein || 0)} / ${Math.round(+n.goal.protein)} g${+n.goal.fibre ? ` · fibre ${Math.round(+n.fibre || 0)} / ${Math.round(+n.goal.fibre)} g` : ''}`);
+      const n = e.nutrition?.today; if (n && +n.goal?.protein) +n.protein > 0 && out.push(`Protein ${Math.round(+n.protein)} g of ${Math.round(+n.goal.protein)}`);
     }
     const fr = arr(e.fridge, 5).filter((f) => f && f.name && num(f.days) != null && +f.days <= 1); if (fr.length) out.push(`Use first: ${names(fr.map((f) => str(f.name, 20)))}`);
     if (+e.shopping?.open) out.push(`Shopping: ${+e.shopping.open} on the list`);
@@ -96,12 +99,16 @@ const READERS = {
     const nowOn = arr(e.now, 3).filter((x) => x && x.title); if (nowOn.length) out.push(`On: ${nowOn.map((x) => `${str(x.title, 30)}${+x.total ? ` ${+x.progress || 0}/${+x.total}` : ''}`).join(' · ')}`);
     return { lines: out, score: 15 };
   },
+  yuzu(st) {   // where you are in a level, never what is due
+    const out = arr(X(st).levels, 6).filter((l) => l && l.title && l.current).map((l) => { const c = arr(l.levels, 9).find((x) => x?.level === l.current), n = +c?.started || 0, all = +c?.lines || 0; return `${str(l.title, 40)}: ${str(l.current, 6)}${n > 0 && all ? `, ${n.toLocaleString('en')} of ${all.toLocaleString('en')} lines met` : ''}`; }).slice(0, 2);
+    return { lines: out.length ? out : ['Your cards are ready when you are'], score: 28 };
+  },
 };
 function generic(st, now) {
   const out = [];
   const a = asksToday(st, now); if (a.length) out.push(a.map((x) => `${x.title} (${x.minutes} min)`).slice(0, 2).join(' · '));
   else if (st.next?.title) out.push(`${st.next.title}${st.next.minutes ? ` (${st.next.minutes} min)` : ''}`);
-  else if (st.summary) out.push(st.summary);
+  else if (st.summary && !/^(nothing|no |0 )/i.test(st.summary)) out.push(st.summary);
   if (st.pending.length) out.push(st.pending.slice(0, 2).join(' · '));
   return { lines: out, score: a.length ? 45 : st.pending.length ? 30 : 10 };
 }

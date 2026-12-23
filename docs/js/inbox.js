@@ -11,7 +11,7 @@ export function pending(s, statuses, now = new Date()) {
     if (!st || isRemoved(st.app)) continue;
     for (const it of st.inbox || []) {
       const key = `${st.app}:${it.id}`;
-      if (s?.seen?.[key] || (it.expires && it.expires < today)) continue;
+      if (isSeen(s, key) || (it.expires && it.expires < today)) continue;
       if (it.date && it.date < today && isStale(st, now)) continue;   // an app not opened for days, about a day that has passed
       const owner = st.app === 'claude' ? OWNER[it.type] || 'mind' : st.app;
       const can = [];
@@ -25,4 +25,7 @@ export function pending(s, statuses, now = new Date()) {
   const best = new Map(); for (const p of out) { const k = `${p.item.type}|${String(p.item.title || p.key).toLowerCase().trim()}|${p.item.date || ''}`, c = best.get(k); if (!c || (c.app === 'calamansi' && p.app !== 'calamansi')) best.set(k, p); }
   return [...best.values()].sort((a, b) => (a.item.date || '9').localeCompare(b.item.date || '9') || a.key.localeCompare(b.key)).slice(0, 30);
 }
+/** The newest mark wins on every device (merge keeps the larger number), so taking it back is a newer mark with a half in it. */
+export const isSeen = (s, key) => { const v = s?.seen?.[key]; return !!v && Number.isInteger(+v); };
+export const unsee = (s, key, now = Date.now()) => ({ ...s, seen: { ...s.seen, [key]: Math.max(now, Math.ceil(s.seen?.[key] || 0)) + 0.5 } });
 export const markSeen = (s, key, now = Date.now()) => ({ ...s, seen: { ...s.seen, [key]: now } });

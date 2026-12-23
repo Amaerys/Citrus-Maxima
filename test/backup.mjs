@@ -35,6 +35,10 @@ await t('old ones make room: eight newest and one a month stay', () => {
   const k = B.keep(l); for (let i = 0; i < 8; i++) assert.ok(k.has(`b${i}`)); assert.ok(k.size >= 17 && k.size <= 20, String(k.size)); assert.ok(!k.has('b59'));
 });
 await t('a file that is something else is refused', () => { assert.match(B.check({ app: 'zest' }).error, /not a backup of all/); assert.match(B.check({ kind: 'family-backup', contract: 9, apps: {} }).error, /newer Citrus/); assert.match(B.check({ kind: 'family-backup', apps: {} }).error, /nothing readable/); });
+await t('the second file (box, money, dates) is inside the Citrus part, and comes back', async () => {
+  const MO = await import('../docs/js/more.js'), was = MO.put(MO.blank(), 'money', { id: 'm1', kind: 'date', title: 'Made up', date: '2027-01-01' }, 10); const whole = { ...ST.normalize(ST.blank()), more: was }, { more, ...own } = JSON.parse(JSON.stringify(whole));
+  assert.ok(!('more' in own)); const now = MO.remove(was, 'money', 'm1', 20); assert.equal(MO.get(MO.putBack(now, more, 30), 'money', 'm1').title, 'Made up'); assert.equal(MO.get(MO.merge(now, more), 'money', 'm1'), null, 'merge keeps a later deletion');
+});
 await t('Replace puts Citrus back exactly and wins on the other devices; Undo is the same step backwards', () => {
   let then = ST.put(ST.put(ST.blank(), 'goals', { id: 'g1', name: 'German' }, 10), 'aims', { id: 'a1', title: 'Old aim' }, 10); then = ST.withSetting(then, 'wake', 400, 10);
   let cur = ST.remove(ST.put(ST.put(then, 'goals', { id: 'g1', name: 'Changed' }, 50), 'goals', { id: 'g2', name: 'New' }, 50), 'aims', 'a1', 50); cur = ST.withSetting(cur, 'wake', 500, 50);

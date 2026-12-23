@@ -19,6 +19,9 @@ import { VERSION } from './version.js';
 import * as MS from './mind/store.js';
 import * as M from './mind/mind.js';
 import * as FEED from './mind/feed.js';
+import * as MO from './more.js';
+import * as OUT from './outbox.js';
+import * as FI from './find.js';
 import { FACTS_FILE, factsFile, factsList } from './mind/people.js';
 
 export const rt = {
@@ -30,6 +33,8 @@ export const rt = {
   feeds: ST.cacheGet('feeds', {}),                  // app id → { file, at, entries }: notes of your other apps, read only (mind/feed.js)
   files: ST.cacheGet('files', {}),                  // file id → modifiedTime last read
   syncing: false, lastSync: ST.cacheGet('lastSync', 0), problems: [], organisedAt: ST.cacheGet('organisedAt', 0), organiseReport: ST.cacheGet('organiseReport', null),
+  more: MO.load(), moreDirty: false,                // the second file: the one box, money and dates… (more.js)
+  index: ST.cacheGet('index', {}), indexAt: 0,      // app id → { file, rows }: names for the search (find.js)
   citrusFolder: '', dirty: false,
 };
 export const model = () => SH.parse(rt.shiftsRaw);
@@ -48,7 +53,14 @@ export function update(fn, { quiet = false } = {}) {
   clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (G.isSignedIn()) syncAll({ light: true }).catch(() => {}); }, 3000);
   if (!quiet) notify();
 }
-try { if (localStorage.getItem('citrus.dirty')) rt.dirty = true; } catch {}
+/** The same for the second file. */
+export function updateMore(fn, { quiet = false } = {}) {
+  const next = fn(rt.more); if (!next || next === rt.more) return;
+  rt.more = next; MO.save(next); rt.moreDirty = true; try { localStorage.setItem('citrus.more.dirty', '1'); } catch {}
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (G.isSignedIn()) syncAll({ light: true }).catch(() => {}); }, 1500);
+  if (!quiet) notify();
+}
+try { if (localStorage.getItem('citrus.dirty')) rt.dirty = true; if (localStorage.getItem('citrus.more.dirty')) rt.moreDirty = true; } catch {}
 export function setCache(k, v) { rt[k] = v; ST.cacheSet(k, v); }
 /** The plan suggestions for the visible days, from the current state. */
 export function suggestions(days, from = new Date()) {
@@ -84,6 +96,11 @@ export async function syncAll({ manual = false, light = false } = {}) {
         if (r) { const merged = ST.merge(rt.s, r); if (JSON.stringify(merged) !== JSON.stringify(rt.s)) { rt.s = merged; ST.save(rt.s); notify(); } }
         rt.files[remote.id] = remote.modifiedTime;
       }
+      const more = await step('second file', () => G.child(rt.citrusFolder, MO.FILE));
+      if (more && rt.files[more.id] !== more.modifiedTime) {
+        const r = await step('second file', () => G.readJson(more.id)); if (r) { const m = MO.merge(rt.more, r); if (JSON.stringify(m) !== JSON.stringify(MO.merge(null, rt.more))) { rt.more = m; MO.save(m); notify(); } if (JSON.stringify(m) !== JSON.stringify(MO.merge(null, r))) rt.moreDirty = true; }
+        rt.files[more.id] = more.modifiedTime;
+      }
       if (!rt.s.imported) await step('import', importOld);
       // Mind (journal, notes, tasks, habits): its own file next to the state; the old Citrus's Mind comes over once
       await step('mind', () => MSY.syncMind(G, rt.citrusFolder, rt.files));
@@ -113,10 +130,15 @@ export async function syncAll({ manual = false, light = false } = {}) {
           setCache('events', CAL.busyByDay(evs, from, days)); rt.eventsAt = Date.now();
         });
         if (manual || Date.now() - rt.reviewsAt > 3 * 3600000) await step('reviews', async () => { setCache('reviews', await RV.refresh(G, rt.reviews)); rt.reviewsAt = Date.now(); });
+        await step('search', readIndex);
         const rec = IN.record(rt.s, rt.statuses); if (rec !== rt.s) { rt.s = rec; ST.save(rt.s); rt.dirty = true; }
       }
       // 3. write back: state, plan.json, the Citrus calendar
       if (rt.dirty) await step('save', async () => { const f = await G.putJson(rt.citrusFolder, ST.REMOTE_NAME, ST.prune(rt.s)); rt.files[f.id] = f.modifiedTime; rt.dirty = false; try { localStorage.removeItem('citrus.dirty'); } catch {} });
+      // the one box: what the apps have answered, then what still has to reach them
+      { const m = OUT.confirm(rt.more, rt.statuses); if (m !== rt.more) { rt.more = m; MO.save(m); rt.moreDirty = true; } }
+      if (rt.moreDirty) await step('second file', async () => { const f = await G.putJson(rt.citrusFolder, MO.FILE, MO.prune(rt.more)); rt.files[f.id] = f.modifiedTime; rt.moreDirty = false; try { localStorage.removeItem('citrus.more.dirty'); } catch {} });
+      { const o = OUT.file(rt.more, rt.statuses), sig = JSON.stringify(o.items); if (sig !== ST.cacheGet('outboxSig', '[]')) await step('hand-over', async () => { await G.putJson(rt.citrusFolder, OUT.FILE, o); ST.cacheSet('outboxSig', sig); }); }
       { const m = MS.get(); if (factsList(m).length || Object.keys(m.deleted || {}).some((k) => k.startsWith('fact:'))) await step('people', () => G.putJson(rt.citrusFolder, FACTS_FILE, factsFile(m))); }
       if (rt.s.imported) await step('plan.json', () => G.putJson(rt.citrusFolder, 'plan.json', PJ.build({ s: rt.s, model: model(), suggestions: suggestions(10).list })));
       if (ST.setting(rt.s, 'pushCalendar')) await step('calendar', () => CAL.sync(G, rt.s, { from: addDays(startOfDay(new Date()), -1) }));
@@ -131,6 +153,15 @@ export async function syncAll({ manual = false, light = false } = {}) {
     } finally { rt.syncing = false; notify(); }
   };
   return navigator.locks ? navigator.locks.request('citrus-drive', { ifAvailable: true }, (lock) => (lock ? run() : { skipped: true })) : run();
+}
+/** Names for the one search: an app's data is read again only when its status says it changed, and at most every ten minutes. */
+async function readIndex() {
+  if (Date.now() - rt.indexAt < 10 * 60000) return; rt.indexAt = Date.now();
+  await pool(FI.INDEXED, 2, async (id) => {
+    const stamp = rt.statuses[id]?._modified || ''; if (!stamp || rt.index[id]?.file === stamp) return;
+    const r = await BK.readApp(G, { id, how: 'state' }).catch((e) => { if (e.auth) throw e; return null; }); if (!r?.data) return;
+    const next = { ...rt.index, [id]: { file: stamp, rows: FI.rows(id, r.data) } }; rt.index = next; ST.cacheSet('index', next);
+  });
 }
 /** Bring in the old Citrus's goals and accepted blocks once (its plan.json in the same folder), or start from the defaults. */
 async function importOld() {
@@ -147,7 +178,7 @@ export const backupList = () => (rt.citrusFolder ? BK.listBackups(G, rt.citrusFo
 export async function backupNow(say) {
   if (!G.isSignedIn()) throw new Error(G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in with Google first.');
   if (!rt.citrusFolder) rt.citrusFolder = await G.tagged('citrus'); if (!rt.citrusFolder) throw new Error('Sync once first.');
-  const backup = await BK.collect(G, { citrus: ST.normalize(rt.s), mind: MSY.strip(MS.get()) }, { version: VERSION, say });
+  const backup = await BK.collect(G, { citrus: { ...ST.normalize(rt.s), more: MO.normalize(rt.more) }, mind: MSY.strip(MS.get()) }, { version: VERSION, say });
   return { ...(await BK.store(G, rt.citrusFolder, backup)), backup };
 }
 export async function organiseNow() { const r = await organise(G, rt.statuses); G.forgetTags(); setCache('organiseReport', { ...r, map: undefined, at: Date.now() }); setCache('organisedAt', Date.now()); notify(); return r; }

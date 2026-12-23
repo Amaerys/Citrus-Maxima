@@ -12,6 +12,7 @@ import { renderApps } from './ui-apps.js';
 import { renderSettings, applyUi, getUi } from './ui-settings.js';
 import { closeTopSheet } from './ui.js';
 import * as MIND from './ui-mind.js';
+import { openBox, boxFab, boxOpen } from './ui-box.js';
 import { ctx as mindCtx } from './mind/bits.js';
 import { pomelo, orbit } from './logo.js';
 import { familyApps, byId } from './registry.js';
@@ -42,7 +43,7 @@ function topbar() {
 function tabs() {
   return h('nav', { class: 'tabs', 'aria-label': 'Main' }, h('div', { class: 'rail-brand', html: pomelo({ cut: 'var(--bg2)' }) + '<span>Citrus Maxima</span>' }),
     ...TABS.map(([id, l]) => h('button', { type: 'button', class: view.tab === id ? 'active' : '', 'data-view': id, 'aria-current': view.tab === id ? 'page' : null, onClick: () => go(id) }, h('span', { class: 'ti', html: ICONS[id] }), h('span', {}, l))),
-    h('div', { class: 'rail-foot tiny dim' }, '1–5 tabs · r sync · w write · / search'));
+    h('div', { class: 'rail-foot tiny dim' }, '/ box · 1 to 5 tabs · w write · r sync'));
 }
 /** Signed in before and synced within a day: a small Reconnect in the top bar is enough. The banner is for "not for a day" and "never". */
 const smallReconnect = () => G.wasSignedIn() && !G.isSignedIn() && !G.quietBusy() && !rt.syncing && navigator.onLine !== false && Date.now() - rt.lastSync < 864e5;
@@ -72,7 +73,7 @@ export function render() {
     mindCtx.refocus = null;
     const app = document.getElementById('app');
     const nameOf = (d) => d.querySelector('summary')?.textContent || '', openOnes = new Set([...app.querySelectorAll('details[open]')].map(nameOf));   // a sync that ends must not fold what you just opened
-    app.replaceChildren(...[topbar(), banner(), h('main', { id: 'main', class: wide() ? 'is-wide' : '' }, body()), tabs()].filter(Boolean));
+    app.replaceChildren(...[topbar(), banner(), h('main', { id: 'main', class: wide() ? 'is-wide' : '' }, body()), tabs(), boxFab()].filter(Boolean));
     if (openOnes.size) for (const d of app.querySelectorAll('details:not([open])')) if (openOnes.has(nameOf(d)) && nameOf(d)) d.open = true;
     document.documentElement.dataset.tab = view.tab;
     scrollTo(0, scroll); if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
@@ -86,6 +87,9 @@ async function manualSync() { if (!G.isSignedIn()) { reconnect(); return; } cons
 // deep links: ?do=plan|apps|today|settings, ?from=<app> ("Back from Opus"), #plan etc.
 function incoming() {
   const q = new URLSearchParams(location.search); let changed = false;
+  if (q.get('do') === 'box' || (!q.get('do') && (q.get('text') || q.get('title') || q.get('url')))) {   // typed elsewhere, or shared to Citrus from another app
+    const t = [...new Set([q.get('title'), q.get('text'), q.get('url')].map((x) => String(x || '').trim()).filter(Boolean))].join(' ').slice(0, 2000); history.replaceState(null, '', location.pathname); setTimeout(() => openBox(t), 60); return;
+  }
   if (MIND.writeLink(q, location.hash)) { view.tab = 'mind'; history.replaceState(null, '', location.pathname); return; }
   const d = (q.get('do') || location.hash.slice(1)).toLowerCase(); if (TABS.some(([id]) => id === d)) { view.tab = d; changed = true; } else if (MIND.mindAction(d)) { view.tab = 'mind'; changed = true; }
   const from = (q.get('from') || '').toLowerCase(); if (from) { const a = byId(from) || familyApps().find((x) => x.name.toLowerCase() === from); if (a) toast(`Back from ${a.name}`); changed = true; setTimeout(() => syncAll({}).catch(() => {}), 400); }
@@ -97,7 +101,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { if (closeAny()) e.preventDefault(); return; }
   if (e.target.closest?.('input,textarea,select,[contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (document.querySelector('.scrim, .sheet-bg, body > .search')) return;   // tab and capture keys never act behind a sheet
-  if (/^[1-5]$/.test(e.key)) go(TABS[+e.key - 1][0]); else if (e.key === 'r') manualSync(); else if (MIND.mindKey(e.key)) e.preventDefault();
+  if (/^[1-5]$/.test(e.key)) go(TABS[+e.key - 1][0]); else if (e.key === '/' || e.key === 'c') { e.preventDefault(); openBox(); } else if (e.key === 'r') manualSync(); else if (MIND.mindKey(e.key)) e.preventDefault();
 });
 // gamepad (Steam Deck): L1/R1 tabs, d-pad walks focus, A presses, B closes a sheet
 let padRaf = 0, padPrev = [];
@@ -143,6 +147,6 @@ export function boot() {
   addEventListener('online', () => G.isSignedIn() && syncAll({}).catch(() => {}));
   tick();
   if (wantSW) navigator.serviceWorker.register('./sw.js').catch(() => {});
-  window.__citrus = { rt, render, go, version: VERSION, keyOf, ST, rerenderAll, MIND };
+  window.__citrus = { rt, render, go, version: VERSION, keyOf, ST, rerenderAll, MIND, openBox, boxOpen };
 }
 boot();

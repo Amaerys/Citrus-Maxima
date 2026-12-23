@@ -12,6 +12,7 @@ The hub of the owner's family of apps: Today (a 24-hour dial round the shift, an
 - `store.js`: Citrus's own state, merge, defaults. `planner.js`: suggestions. `shifts.js`: Opus's file made into days. `status.js`: reading and cleaning what each app publishes. `inbox.js`: things sent to act on. `insights.js`: numbers per day and week. `year.js`: the year page.
 - `calendar.js`, `dates.js`, `notify.js`: the "Citrus" calendar, the apps' deadlines on it, notifications.
 - `organise.js`: keeps the apps' Drive folders in order. `registry.js`: every app with its id, name, address and folder. `backup.js`: the one backup. `planjson.js`: what the other apps read from Citrus.
+- `ui-box.js` (the one box and its search), `parse.js` (understanding a line), `outbox.js` (the way to the other apps), `find.js` (the search list), `more.js` (the second synced file), `cards.js` (fold, order, hide), `hold.js`, `hint.js` (the "?"), `icons.js` (every small drawing), `places.js`.
 - `mind/`: Mind's own store (`store.js`), rules (`mind.js`, `journal.js`, `notes.js`) and screens (`*-ui.js`). `mind-sync.js` ties it to Drive. `mind/roster.js` reads shifts for Mind, `mind/feed.js` the notes of the other apps, `mind/people.js` small facts about people.
 
 ## 3. Run, test, release
@@ -22,6 +23,8 @@ node test/mind.mjs                      # Mind's rules
 TZ=Asia/Riyadh node test/journal.mjs    # the journal, the notes of other apps, facts about people
 TZ=Asia/Riyadh node test/backup.mjs     # the one backup and the year page
 TZ=Asia/Riyadh node test/e2e.cjs        # the whole app against an imitated Google; needs Playwright (NODE_PATH to its folder)
+TZ=Asia/Riyadh node test/box.mjs        # what a typed line means, the hand-over, the search
+TZ=Asia/Riyadh node test/box-ui.cjs     # box, search and cards in a browser; needs Playwright
 node test/places.mjs                    # names of places, the question of the day, good news only
 node test/signin.mjs                    # signing in, installed app and tab, with a Google that says no
 node test/late.mjs                      # opened while a new version is being put online
@@ -32,7 +35,7 @@ Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` 
 
 ## 4. Data
 - **This device:** `citrus.v2` (Citrus's state), `citrus.mind.state.v1` (Mind; `.bak` = last good copy at a start, `citrus.mind.state.corrupt.*` = a copy that could not be read), `citrus.cache.*` (what was last read from Drive), `citrus.token`, `citrus.google.email`, `citrus.lock` (the journal's PIN as a salted hash), and small choices (`citrus.tab`, `citrus.ui`, ...).
-- **Drive:** the folder tagged `appProperties.citrusApp = citrus`. In it: `citrus-state.json` (state), `mind-state.json` (Mind), `plan.json` (for the other apps), `people-facts.json` (for Sudachi), `Backups/all-my-apps-<date>-<time>.json`. `state.json` there belongs to the old Citrus and is only ever read.
+- **Drive:** the folder tagged `appProperties.citrusApp = citrus`. In it: `citrus-state.json` (state), `citrus-more.json` (the second file: box, money, papers, days, road), `outbox.json` (things typed for other apps, until they confirm), `mind-state.json` (Mind), `plan.json` (for the other apps), `people-facts.json` (for Sudachi), `Backups/all-my-apps-<date>-<time>.json`. `state.json` there belongs to the old Citrus and is only ever read.
 - **State:** maps of records `goals`, `aims`, `resolutions`, `blocks`; each record has `id` and `u` (when it changed). `tomb` holds deletions. Settings are `{ key: { v, u } }`. `metricLog` is `"app:key" -> day -> { v }`.
 - **What Citrus reads from each app** (found by tag, never by folder name): `status.json` (contract 2: `summary`, `next`, `inbox`, `asks`, `metrics`, `progress`, `actions`, `dates`, `extra`; `extra.months` = counts per month for the year page), `journal.json` (notes for the journal), and Opus's `shifts.json` (days with `place`, `part`, `team`, and `knownTo`).
 - **The one backup:** `{ kind: 'family-backup', contract, at, apps: { <id>: { name, savedAt, entries, from, data } }, missing }`. `data` is that app's own state in its own shape, so its own Restore reads it. Dragonfruit is left out on purpose (patient cases), and Yuzu too (it has a backup of its own). Photos and PDFs are not in it.
@@ -58,6 +61,10 @@ Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` 
 - Drive answers "not found" for a folder found by a cached tag after it was moved or made again: `G.forgetTags()`.
 - `quiet.js` and the one-line script at the top of `index.html` belong together and are the same in every app: change them everywhere or nowhere. In Chromium tests the imitated Google needs `--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests`.
 - Apps keep their parts differently on Drive: MyLibrary has `media-NN.json`, Opus keeps records under `data`. `joinParts` in `backup.js` knows them; `test/family.mjs` finds out when it no longer does.
+
+- **New synced lists go into `more.js`, never into `store.js`:** a Citrus older than 3.5 on another device drops lists it does not know.
+- A thing in `outbox.json` is confirmed by the app's `status.json > extra.outbox.taken`. An item opened by hand is not sent any more, so it cannot be there twice.
+- `seen` in the state keeps the larger number when merged: a whole number is "put away", one with a half is "shown again".
 
 ## 7. If X breaks, look at Y
 - **An app is missing or old in Citrus:** Settings > sync problems; then that app's `status.json` (does it still write it?), then `readStatus` in `sync.js`.

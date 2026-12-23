@@ -13,7 +13,11 @@ import { familyApps } from './registry.js';
 import { dial } from './dial.js';
 import { firstFree } from './planner.js';
 import { appLogo } from './logo.js';
-import { card, title, btn, chip, openApp } from './ui.js';
+import { card, title, btn, chip, sheet, openApp } from './ui.js';
+import { ico } from './icons.js';
+import { onHold, onSwipe } from './hold.js';
+import { arrange, arrangeBtn } from './cards.js';
+import { boxBar, trayCard } from './ui-box.js';
 import * as MIND from './ui-mind.js';
 import * as DT from './dates.js';
 import * as DE from './germany.js';
@@ -38,43 +42,47 @@ function hero(now) {
   const next = nextB ? h('div', { class: 'next' }, h('span', { class: 'next-k' }, nextB.start <= nm ? 'Now' : `Next ${hm(nextB.start)}`), h('b', {}, nextB.title), h('span', { class: 'dim' }, ` ${fmtDur(nextB.end - nextB.start)}`),
     nextB.status === 'suggested' ? btn('Accept', () => { acceptBlock(nextB); toast('Added to your plan'); }, 'sm') : nextB.app ? btn('Open', () => openApp(nextB.app), 'sm ghost') : null)
     : f.when === 'later' ? h('div', { class: 'next' }, h('span', { class: 'next-k' }, 'Next'), h('b', {}, `Shift at ${hm(d.start)}`)) : null;
+  const nm2 = f.when === 'later' && d.start != null ? d.start - (ST.setting(rt.s, 'buffer') ?? 45) : null, ot = d.kind === 'work' && d.overtime && typeof d.overtime === 'object' ? d.overtime : null;
+  const say = [sub, nm2 != null ? (nm < nm2 ? `leave by ${hm(nm2)}` : 'time to leave') : f.when === 'now' && d.end != null ? `${fmtDur(d.end - nm)} left` : '', ot ? `also ${ot.label || 'overtime'}${ot.start != null ? ` ${hm(ot.start)}` : ''}` : ''].filter(Boolean);
   const progress = f.when === 'now' && d.start != null ? h('div', { class: 'prog' }, h('i', { style: { width: `${Math.min(100, ((nm - d.start) / (d.end - d.start)) * 100)}%` } })) : null;
-  const shiftKnown = !!rt.shiftsRaw;
+  const ev = (rt.events[k] || []).filter((e) => e.end > nm && e.title && !/^busy$/i.test(e.title)).slice(0, 2);
   return card({ class: 'hero' },
     h('div', { class: 'hero-grid' },
-      h('div', {},
+      h('div', { class: 'hero-w' },
         h('div', { class: 'hero-date' }, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`),
-        h('div', { class: 'hero-big' }, PL.placeIcon(f.when === 'tail' ? f.day : ['now', 'later'].includes(f.when) ? d : {}, 26), big), sub ? h('div', { class: 'hero-sub' }, sub) : null, progress,
-        !shiftKnown ? h('p', { class: 'small dim' }, 'Your shifts come from Opus. Open Opus once and sign in; Citrus picks them up here.') : null),
+        h('div', { class: 'hero-big' }, PL.placeIcon(f.when === 'tail' ? f.day : ['now', 'later'].includes(f.when) ? d : {}, 26), big), ...say.map((t, i) => h('div', { class: i ? 'hero-sub small' : 'hero-sub' }, t)),
+        !rt.shiftsRaw ? h('p', { class: 'small dim' }, 'Your shifts come from Opus. Open Opus once and sign in; Citrus picks them up here.') : null),
       dial({ model: m, date: now, set: setOf(rt.s), events: rt.events[k] || [], blocks, suggestions: sug, now, colorOf })),
-    next);
+    progress, next, ...ev.map((e) => h('div', { class: 'small hero-ev' }, h('b', {}, hm(e.start)), ` ${e.title}`)));
 }
-function appCard(id, info, now) {
-  const st = rt.statuses[id], meta = SS.meta(id, st), acts = (st?.actions || []).slice(0, 3);
-  return card({ class: 'app-card', style: { '--c': meta.color } },
-    h('div', { class: 'card-h' }, h('div', { class: 'app-h' }, appLogo(meta, 26), h('h2', {}, meta.name)), info.minutes && id !== 'mandarin' ? chip(`${info.minutes} min`, 'soft') : null),
-    h('ul', { class: 'lines' }, ...info.lines.map((l) => h('li', {}, l))),
-    h('div', { class: 'row wrap acts' }, ...acts.map((a) => btn(a.label, () => openApp(id, a.url), 'sm')), btn('Open', () => openApp(id), 'sm ghost')));
+/** One card, one line per app: press a line for the rest and its shortcuts. Opus is the card above, so it only comes in when it wants something. */
+let openRow = '';
+function appsCard(now) {
+  const list = familyApps().map((a) => ({ a, st: rt.statuses[a.id] })).filter((x) => x.st).map((x) => ({ ...x, info: SS.lines(x.st, now), date: datesNear(x.a.id, now) })).filter((x) => (x.a.id === 'mandarin' ? x.st.pending?.length : x.info.lines.length || x.date)).sort((x, y) => y.info.score - x.info.score);
+  if (!list.length) return null; const show = list.slice(0, 5);
+  return card({ class: 'apps-now' }, title('From your apps', btn('All apps', () => document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'apps' })), 'sm ghost')), ...show.map(({ a, st, info, date }) => {
+    const m = SS.meta(a.id, st), lines = a.id === 'mandarin' ? st.pending : info.lines, first = date ? `${date.title} ${inDays(date.date, now)}` : lines[0], on = openRow === a.id, rest = date ? lines : lines.slice(1);
+    return h('div', { class: `an ${on ? 'on' : ''}`, style: { '--c': m.color } }, h('button', { type: 'button', class: 'an-row', 'aria-expanded': String(on), onClick: () => { openRow = on ? '' : a.id; document.dispatchEvent(new Event('citrus:render')); } }, appLogo(m, 28), h('span', { class: 'grow' }, h('b', {}, m.name), h('span', { class: 'an-t' }, first)), ico(on ? 'up' : 'down', 18)),
+      on ? h('div', { class: 'an-more' }, rest.length ? h('ul', { class: 'lines' }, ...rest.map((l) => h('li', {}, l))) : null, h('div', { class: 'row wrap' }, btn(`Open ${m.name}`, () => openApp(a.id), 'sm primary'), ...(st.actions || []).slice(0, 4).map((x) => btn(x.label, () => openApp(a.id, x.url), 'sm')))) : null);
+  }));
 }
+const datesNear = (id, now) => DT.upcoming(rt.statuses, now).find((d) => d.app === id && d.date <= keyOf(addDays(now, 3)));
 export function inboxCard(limit = 4) {
   const items = INB.pending(rt.s, rt.statuses); if (!items.length) return null;
-  return card({ class: 'inbox' }, title(`Sent to you · ${items.length}`),
+  return card({ class: 'inbox' }, title('Sent to you'),
     ...items.slice(0, limit).map((p) => {
-      const meta = SS.meta(p.owner, rt.statuses[p.owner]), it = p.item, from = SS.meta(p.app, rt.statuses[p.app]);
-      const dismiss = () => update((s) => INB.markSeen(s, p.key));
-      return h('div', { class: 'ibx' }, appLogo(from, 22),
-        h('div', { class: 'grow' }, h('div', {}, h('b', {}, it.title || (it.type === 'posting' ? 'Nurse postings' : it.type === 'swap' ? 'Shift swap' : 'Item'))), h('div', { class: 'tiny dim' }, [it.date ? relDay(it.date) : '', it.start ? `${it.start}${it.end ? `–${it.end}` : ''}` : '', it.minutes ? `${it.minutes} min` : '', p.app === 'claude' ? `for ${meta.name}` : `from ${from.name}`].filter(Boolean).join(' · '))),
-        p.can.includes('take') ? btn(it.type === 'note' ? 'Take as note' : 'Take as task', () => { if (MIND.takeInbox(p)) update((s) => INB.markSeen(s, p.key)); else toast('That item could not be read'); }, 'sm primary') : null,
-        !p.can.includes('take') && p.can.includes('plan') ? btn('Plan it', () => {
-          const mins = it.minutes || 30, at = firstFree({ s: rt.s, model: model(), events: rt.events, date: it.date, minutes: mins });
-          if (at == null) { toast(`No free time ${relDay(it.date)}: open Plan to fit it in`); return; }
-          update((s) => INB.markSeen(ST.put(s, 'blocks', { id: `b-${p.key.replace(/[^a-z0-9-]/gi, '')}`.slice(0, 60), date: it.date, start: at, end: at + mins, title: it.title, app: p.owner, status: 'accepted' }), p.key));
-          toast(`Planned ${relDay(it.date)} at ${hm(at)}`);
-        }, 'sm') : null,
-        p.can.includes('calendar') ? btn('Add', () => { const [sh, sm] = it.start.split(':').map(Number), [eh, em] = it.end.split(':').map(Number); update((s) => INB.markSeen(ST.put(s, 'blocks', { id: `b-${p.key.replace(/[^a-z0-9-]/gi, '')}`.slice(0, 60), date: it.date, start: sh * 60 + sm, end: eh * 60 + em, title: it.title, app: p.owner, status: 'accepted' }), p.key)); toast('Added to your plan and calendar'); }, 'sm') : null,
-        p.can.includes('open') ? btn(`Open ${meta.name}`, () => { openApp(p.owner, it.url); }, 'sm ghost') : null, h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': 'Dismiss', onClick: dismiss }, '✕'));
+      const meta = SS.meta(p.owner, rt.statuses[p.owner]), it = p.item, from = SS.meta(p.app, rt.statuses[p.app]), name = it.title || (it.type === 'posting' ? 'Nurse postings' : it.type === 'swap' ? 'Shift swap' : 'Item');
+      const seen = (words) => { update((s) => INB.markSeen(s, p.key)); toast(words, '', { label: 'Undo', run: () => update((s) => INB.unsee(s, p.key)) }); };
+      const block = (start, end) => (s) => ST.put(s, 'blocks', { id: `b-${p.key.replace(/[^a-z0-9-]/gi, '')}`.slice(0, 60), date: it.date, start, end, title: it.title, app: p.owner, status: 'accepted' });
+      const acts = [p.can.includes('take') ? [it.type === 'note' ? 'Keep as a note' : 'Make it a task', () => { if (MIND.takeInbox(p)) update((s) => INB.markSeen(s, p.key)); else toast('That item could not be read'); }] : null,
+        !p.can.includes('take') && p.can.includes('plan') ? ['Plan it', () => { const mins = it.minutes || 30, at = firstFree({ s: rt.s, model: model(), events: rt.events, date: it.date, minutes: mins }); if (at == null) { toast(`No free time ${relDay(it.date)}: open Plan to fit it in`); return; } update((s) => INB.markSeen(block(at, at + mins)(s), p.key)); toast(`Planned ${relDay(it.date)} at ${hm(at)}`); }] : null,
+        p.can.includes('calendar') ? ['Add to my plan', () => { const [sh, sm] = it.start.split(':').map(Number), [eh, em] = it.end.split(':').map(Number); update((s) => INB.markSeen(block(sh * 60 + sm, eh * 60 + em)(s), p.key)); toast('Added to your plan and calendar'); }] : null,
+        p.can.includes('open') ? [`Open ${meta.name}`, () => openApp(p.owner, it.url)] : null].filter(Boolean);
+      const all = () => { const close = sheet(name, [it.text && it.text !== name ? h('p', { class: 'small' }, it.text) : null, h('div', { class: 'row wrap acts' }, ...acts.map(([l, fn], i) => btn(l, () => { close(); fn(); }, i ? '' : 'primary')), btn('Not needed', () => { close(); seen('Put away'); }, 'ghost'))].filter(Boolean)); };
+      const row = h('div', { class: 'ibx' }, h('button', { type: 'button', class: 'an-row', onClick: all }, appLogo(from, 26), h('span', { class: 'grow' }, h('b', {}, name), h('span', { class: 'an-t' }, [it.date ? relDay(it.date) : '', it.start ? `${it.start}${it.end ? `–${it.end}` : ''}` : '', it.minutes ? `${it.minutes} min` : ''].filter(Boolean).join(' · ')))), acts[0] ? btn(acts[0][0], acts[0][1], 'sm') : null, h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': `Put away ${name}`, onClick: () => seen('Put away') }, ico('close', 16)));
+      onHold(row, all); onSwipe(row, { left: () => seen('Put away'), right: () => seen('Put away') }); return row;
     }),
-    items.length > limit ? h('div', { class: 'tiny dim' }, `+${items.length - limit} more in Apps`) : null);
+    items.length > limit ? btn(`${items.length - limit} more`, () => document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'apps' })), 'sm ghost') : null);
 }
 /** The goals changed: Step 1 out, Germany in. One tap, with Undo. */
 function germanyCard() {
@@ -131,20 +139,19 @@ export function reviewsCard({ compact = false } = {}) {
       ...r.needsYou.map((t) => h('div', { class: 'tiny warn' }, `Needs you: ${t}`)), r.shipped.length ? h('div', { class: 'tiny dim' }, `Fixed: ${r.shipped.map((x) => `${x.version} ${x.what}`).join(' · ')}`) : null); }),
     h('div', { class: 'tiny dim' }, 'Written each week by Claude from what each app sends. Suggestions are taken inside the app.'));
 }
-/** The Today column: hero, then everything else ranked. `top` cards stay open. */
-export function renderToday(now = new Date(), { top = 5 } = {}) {
-  const ranked = [], add = (el, score) => { if (el) ranked.push({ el, score }); };
-  add(germanyCard(), 99); add(inboxCard(), 96);
-  add(datesCard(now), ST.setting(rt.s, 'pushDates') === null ? 90 : 58);
-  add(todayPlanCard(now), 66);
-  for (const a of familyApps()) { const st = rt.statuses[a.id]; if (!st) continue; const info = SS.lines(st, now); if (!info.lines.length) continue; add(appCard(a.id, info, now), info.score + Math.min(15, info.minutes / 6)); }
-  add(acrossCard({ compact: true }), 20);
-  for (const m of MIND.todayCards(now)) add(m.el, m.score);   // Mind: today's page, habits due, tasks, how the day felt, on this day, pinned notes
-  add(reviewsCard({ compact: true }), RV.current(rt.reviews).some((r) => r.needsYou.length) ? 62 : 18);
-  ranked.sort((a, b) => b.score - a.score);
-  const open = ranked.slice(0, top).map((r) => r.el), rest = ranked.slice(top).map((r) => r.el);
-  return [hero(now), ...open, rest.length ? h('details', { class: 'more' }, h('summary', {}, `More for today · ${rest.length}`), ...rest) : null,
-    quietLine(now),
-    !Object.keys(rt.statuses).length ? card({ class: 'empty' }, h('p', {}, 'Your apps appear here once Citrus has read their status from Drive. Sign in under Settings, then pull to refresh.')) : null];
+/** Today: the day, the box, then your cards. Until you order them yourself, what matters now comes first and the rest is under More. */
+export function renderToday(now = new Date(), { top = 6 } = {}) {
+  const list = [], add = (id, name, el, score, pin = false) => { if (el) list.push({ id, name, el, score, pin }); };
+  add('germany', 'Germany', germanyCard(), 99, true); add('tray', 'From your box', trayCard(), 97, true);
+  add('inbox', 'Sent to you', inboxCard(), 60);
+  add('dates', 'Coming up', datesCard(now), ST.setting(rt.s, 'pushDates') === null ? 90 : 57);
+  add('plan', 'Plan for today', todayPlanCard(now), 66); add('apps', 'From your apps', appsCard(now), 62);
+  add('week', 'This week', acrossCard({ compact: true }), 20);
+  for (const m of MIND.todayCards(now)) add(m.id, m.name, m.el, m.score);   // today's page, habits due, tasks, how the day felt, on this day, pinned notes
+  add('reviews', 'Weekly reviews', reviewsCard({ compact: true }), RV.current(rt.reviews).some((r) => r.needsYou.length) ? 61 : 18);
+  list.sort((a, b) => b.score - a.score);
+  return [hero(now), boxBar(), ...arrange('today', list, { top }), quietLine(now), arrangeBtn('today', CARDS),
+    !Object.keys(rt.statuses).length ? card({ class: 'empty' }, h('p', {}, 'Your apps appear here once you sign in to Google with the button at the top.')) : null];
 }
+const CARDS = { inbox: 'Sent to you', dates: 'Coming up', plan: 'Plan for today', apps: 'From your apps', week: 'This week', page: 'Today’s page', habits: 'Habits', tasks: 'Tasks', rate: 'How today felt', onthisday: 'On this day', pinned: 'Pinned notes', reviews: 'Weekly reviews' };
 export const tomorrowKey = (now) => keyOf(addDays(now, 1));

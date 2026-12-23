@@ -119,7 +119,7 @@ async function google(route) {
   ok(Object.values(files).some((f) => f.name === 'citrus-state.json'), 'citrus-state.json written'); ok(Object.values(files).filter((f) => f.name === 'plan.json').length === 1, 'plan.json updated in place');
   ok(files[Object.keys(files).find((k) => files[k].name === 'plan.json')].content.includes('"contract":2'), 'plan.json is contract 2');
   await page.waitForTimeout(400);
-  ok(await page.locator('.hero .dial').count() === 1, 'hero dial'); ok(await page.locator('.app-card').count() >= 2, 'app cards on Today');
+  ok(await page.locator('.hero .dial').count() === 1, 'hero dial'); ok(await page.locator('.an').count() >= 2, 'a line per app on Today');
   ok(await page.locator('text=New nurse postings').count() >= 1, 'Claude inbox shown');
   await page.screenshot({ path: `${SHOTS}/phone-today.png`, fullPage: true });
   // plan: accept all
@@ -147,7 +147,7 @@ async function google(route) {
   ok(await page.locator('.mind').count() >= 1, 'Mind cards on Today');
   await page.screenshot({ path: `${SHOTS}/phone-today-mind.png`, fullPage: true });
   // the Claude inbox task stays in Citrus: Take as task
-  await page.locator('.ibx', { hasText: 'chest-pain' }).locator('button', { hasText: 'Take as task' }).click(); await page.waitForTimeout(200);
+  await page.locator('.ibx', { hasText: 'chest-pain' }).locator('button', { hasText: 'Make it a task' }).click(); await page.waitForTimeout(200);
   ok(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('citrus.mind.state.v1')).tasks).some((t) => /chest-pain/.test(t.title))), 'Claude task taken into Mind');
   await page.keyboard.press('3'); await page.waitForTimeout(300);
   ok(await page.locator('.mind-import').count() === 1, 'import result card'); await page.locator('.mind-import button', { hasText: 'Looks right' }).click();

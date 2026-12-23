@@ -25,6 +25,13 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.5.0 (23/12/2026)
+- **One box** (`js/ui-box.js`): type a line, see what was understood, save. `js/parse.js` splits and understands it (rules on the device, no AI), `js/outbox.js` hands each part to its app (`outbox.json`, the family's hand-over contract 1; an app that does not say it takes a thing is never sent one). Opened by the bar on Today, the round button, `/` or `c`, `?do=box&text=`, or by sharing something to Citrus.
+- **One search** in the same box (`js/find.js`): names from five apps' data, your pages, notes, tasks, shifts and the rota. Kept on the device, read again only when an app's file changed. Dragonfruit is never read; no phone numbers.
+- **A second file**, `citrus-more.json` (`js/more.js`), because older versions drop lists they do not know. It is inside the Citrus part of the one backup.
+- **Today** is half as long: one card for all apps, cards that fold, hide and move (`js/cards.js`), hold or right click for a menu (`js/hold.js`), nothing due or unmet. Small drawings in `js/icons.js`.
+- `test/box.mjs`, `test/box-ui.cjs` (with `test/world.cjs`, a made-up Drive).
+
 ## 3.4.4 (23/12/2026)
 - The question on today's page fits the place you work and the time of the shift, with a new one every day and "Another question" beside it (`js/mind/prompts.js`, `js/places.js`). Places have the short names and pictures of Opus. `test/places.mjs`.
 - "Behind" is gone. A working day shows no goals; a day off shows only what moved this week.

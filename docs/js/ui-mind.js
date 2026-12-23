@@ -22,6 +22,8 @@ import * as SH from './shifts.js';
 import { placeKind } from './places.js';
 import { goalsOf } from './planjson.js';
 import * as G from './google.js';
+import { openBox } from './ui-box.js';
+import { ico } from './icons.js';
 
 export const PARTS = [['journal', 'Journal'], ['notes', 'Notes'], ['tasks', 'Tasks'], ['habits', 'Habits']];
 const mv = { part: (() => { try { const p = localStorage.getItem('citrus.mindPart'); return PARTS.some(([id]) => id === p) ? p : 'journal'; } catch { return 'journal'; } })() };
@@ -83,7 +85,7 @@ export function initMind({ render, go }) {
     goals: () => M.cleanGoals(goalsOf(rt.s)), apps: () => rt.statuses || {}, hasShifts: () => !!rt.shiftsRaw?.days,
     shift: (k) => { rota(); try { return R.shiftCard(k); } catch { return null; } }, roster: () => { rota(); return R.people(); }, rosterNames: () => { rota(); return R.people().map((p) => p.name); }, feeds: () => rt.feeds || {},
     journalOpen: () => LK.isOpen(), inbox: () => [], migrateNow: () => importAgain(),
-    readEntry: (id) => JU.readSheet(id), openTask: (id) => KU.taskSheet(id), openNoteByTitle: (t) => NU.openByTitle(t),
+    readEntry: (id) => JU.readSheet(id), openTask: (id) => KU.taskSheet(id), openNote: (id) => NU.noteSheet(id), openHabit: (id) => KU.habitSheet(id), openNoteByTitle: (t) => NU.openByTitle(t),
     focusCapture: () => { ctx.refocus = '.cap-in'; },
   });
   MS.subscribe(() => { applyMindLook(); render(); });
@@ -103,43 +105,14 @@ let linkPage = null;
 /** "Write in journal" from another app: ?do=write&date=…&from=…#page=…: the words are kept before the address is cleaned. */
 export function writeLink(q, hash) { if (q.get('do') !== 'write' || !q.get('date')) return false; linkPage = takeLink(q, hash); if (!linkPage) return false; setPart('journal'); setTimeout(() => { const p = linkPage; linkPage = null; if (p) JU.fromLink(p); }, 0); return true; }
 export function mindAction(action) {
-  const DO = { mind: ['journal'], journal: ['journal'], write: ['journal', () => JU.writeSheet('journal', { fresh: true })], notes: ['notes'], note: ['notes', () => NU.noteSheet(null)], tasks: ['tasks'], task: ['tasks', () => KU.taskSheet(null)], habits: ['habits'], habit: ['habits', () => KU.habitSheet(null)], search: ['notes', () => openSearch()] };
+  const DO = { mind: ['journal'], journal: ['journal'], write: ['journal', () => JU.writeSheet('journal', { fresh: true })], notes: ['notes'], note: ['notes', () => NU.noteSheet(null)], tasks: ['tasks'], task: ['tasks', () => KU.taskSheet(null)], habits: ['habits'], habit: ['habits', () => KU.habitSheet(null)], search: ['notes', () => openBox()] };
   const d = DO[action]; if (!d) return false;
   setPart(d[0]); if (d[1]) setTimeout(d[1], 300); return true;
 }
 /** Keys on the Mind tab and everywhere: w write, n note, t task, h habit, / search. → true when used. */
 export function mindKey(key) {
-  const f = { w: () => JU.writeSheet('journal', { fresh: true }), n: () => NU.noteSheet(null), t: () => KU.taskSheet(null), h: () => KU.habitSheet(null), '/': () => openSearch() }[key];
+  const f = { w: () => JU.writeSheet('journal', { fresh: true }), n: () => NU.noteSheet(null), t: () => KU.taskSheet(null), h: () => KU.habitSheet(null) }[key];
   if (!f) return false; f(); return true;
-}
-
-// ── search: notes and the journal together (the journal only while it is open), tasks and habits by name
-export function openSearch() {
-  if (document.querySelector('body > .search')) return;
-  let sel = 0, hits = [];
-  const list = h('div', { class: 'res' });
-  const paint = (q) => {
-    const s = S(), qq = q.trim().toLowerCase(), open = LK.isOpen();
-    if (!qq) hits = [...N.noteList(s).slice(0, 6).map((n) => ({ name: `📝 ${N.titleOf(n)}`, sub: n.folder || (n.tags || []).map((t) => '#' + t).join(' ') || 'note', open: () => NU.noteSheet(n.id) })),
-      ...(open ? J.entriesList(s).slice(0, 4).map((e) => ({ name: `📔 ${fmtDate(new Date(e.date + 'T12:00'))} · ${J.methodOf(e.method).name}`, sub: J.preview(e, 80), open: () => JU.readSheet(e.id) })) : [])];
-    else {
-      hits = N.searchAll(s, q, { journal: open, limit: 24 }).map((x) => ({ name: `${x.kind === 'note' ? '📝' : '📔'} ${x.title}`, sub: x.snippet, open: () => (x.kind === 'note' ? NU.noteSheet(x.id) : JU.readSheet(x.id)) }));
-      if (open) for (const r of F.timeline([], F.items(rt.feeds, CZ.custom(s).journal.feedsOff, s.journal), { q }).slice(0, 8)) hits.push({ name: `${F.appIcon(r.e.app)} ${r.e.title || F.appName(r.e.app)}`, sub: `${fmtDate(new Date(r.date + 'T12:00'))} · ${r.e.text.slice(0, 80)}`, open: () => { if (r.e.url) window.open(`${r.e.url}${r.e.url.includes('?') ? '&' : '?'}from=citrus`, '_blank', 'noopener'); } });
-      for (const t of Object.values(s.tasks || {})) if (t.title.toLowerCase().includes(qq)) hits.push({ name: `${t.done ? '☑' : '☐'} ${t.title}`, sub: `task${t.due ? ` · due ${fmtDate(new Date(t.due + 'T12:00'))}` : ''}`, open: () => KU.taskSheet(t.id) });
-      for (const x of M.activeHabits(s)) if (x.name.toLowerCase().includes(qq)) hits.push({ name: `🔁 ${x.name}`, sub: `habit · ${M.habitFreqLabel(x)}`, open: () => KU.habitSheet(x.id) });
-      hits = hits.slice(0, 30);
-    }
-    sel = 0;
-    list.replaceChildren(...(hits.length ? hits.map((x, i) => h('button', { type: 'button', class: `item ${i === sel ? 'hl' : ''}`, onClick: () => { box.remove(); x.open(); } }, h('div', { class: 'grow' }, h('div', { class: 'name' }, x.name), h('div', { class: 'meta' }, String(x.sub).slice(0, 110))))) : [h('div', { class: 'empty small' }, qq ? 'Nothing found' : 'Nothing yet')]),
-      !open ? h('div', { class: 'tiny dim', style: { padding: '8px 12px' } }, '🔒 The journal is locked, so only notes, tasks and habits are searched.') : null);
-  };
-  const inp = h('input', { type: 'search', placeholder: 'Search notes, the journal, tasks · #tag @person', 'aria-label': 'Search Mind', onInput: (e) => paint(e.target.value), onKeydown: (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = Math.max(0, Math.min(hits.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); [...list.querySelectorAll('.item')].forEach((c, i) => c.classList.toggle('hl', i === sel)); list.querySelectorAll('.item')[sel]?.scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
-    else if (e.key === 'Enter' && hits[sel]) { box.remove(); hits[sel].open(); }
-    else if (e.key === 'Escape') { e.stopPropagation(); box.remove(); }
-  } });
-  const box = h('div', { class: 'search', onClick: (e) => { if (e.target === box) box.remove(); } }, h('div', { class: 'box', role: 'dialog', 'aria-label': 'Search' }, inp, list));
-  document.body.append(box); paint(''); setTimeout(() => inp.focus(), 30);
 }
 
 // ── bringing Mind over from the old Citrus (runs once by itself during sync; this is the "again" button and the result card)
@@ -196,8 +169,8 @@ export function renderMind({ compact = false } = {}) {
   const picker = h('div', { class: 'row wrap mind-top' },
     h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Mind' }, PARTS.map(([id, l]) => h('button', { type: 'button', role: 'tab', class: mv.part === id ? 'on' : '', 'aria-selected': String(mv.part === id), onClick: () => { setPart(id); ctx.render(); } }, l, badge[id] ? h('span', { class: 'mbadge' }, badge[id]) : null))),
     h('span', { class: 'grow' }),
-    h('button', { class: 'btn sm ghost', type: 'button', title: 'Search (/)', 'aria-label': 'Search Mind', onClick: () => openSearch() }, '🔍'),
-    mv.part === 'journal' ? null : h('button', { class: 'btn sm primary', type: 'button', title: 'Write (w)', onClick: () => JU.writeSheet('journal', { fresh: true }) }, '✍️ Write'));
+    h('button', { class: 'btn sm ghost', type: 'button', title: 'Search (/)', 'aria-label': 'Search', onClick: () => openBox() }, ico('search', 18)),
+    mv.part === 'journal' ? null : h('button', { class: 'btn sm primary', type: 'button', title: 'Write (w)', onClick: () => JU.writeSheet('journal', { fresh: true }) }, 'Write'));
   let body;
   try { body = M.isEmpty(s) && mv.part === 'journal' && !compact ? [...TU.guide(), JU.renderJournal()] : { journal: JU.renderJournal, notes: NU.renderNotes, tasks: KU.renderTasks, habits: KU.renderHabits }[mv.part](); }
   catch (e) { console.error(e); body = [h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This part hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another part or sync.'), h('div', { class: 'tiny dim' }, String(e?.message || e).slice(0, 160)))]; }
@@ -212,14 +185,14 @@ export function todayCards(now = new Date()) {
   const out = [], s = S(), open = LK.isOpen(), safe = (fn) => { try { return fn(); } catch (e) { console.error(e); return null; } };
   const wrote = J.wroteOn(s, keyOf(now));
   const page = safe(() => (open ? JU.pageCard({ onToday: true }) : JU.lockGate({ compact: true })));
-  if (page) out.push({ el: h('div', { class: 'mind' }, page), score: wrote ? 24 : now.getHours() >= 18 ? 64 : 40 });
+  if (page) out.push({ id: 'page', name: 'Today’s page', el: h('div', { class: 'mind' }, page), score: wrote ? 24 : now.getHours() >= 18 ? 64 : 40 });
   const habits = safe(TU.habitsCard), td = M.habitsToday(s, now, ctx.apps());
-  if (habits) out.push({ el: h('div', { class: 'mind' }, habits), score: td.pending.length ? 58 : 16 });
+  if (habits) out.push({ id: 'habits', name: 'Habits', el: h('div', { class: 'mind' }, habits), score: td.pending.length ? 58 : 16 });
   const b = M.taskBuckets(s, now);
-  if (b.overdue.length || b.today.length) { const tk = safe(TU.tasksCard); if (tk) out.push({ el: h('div', { class: 'mind' }, tk), score: b.overdue.length ? 70 : 55 }); }
-  const rate = safe(TU.rateCard); if (rate) out.push({ el: h('div', { class: 'mind' }, rate), score: s.dayLog?.[keyOf(now)] ? 12 : 50 });
-  if (open) { const otd = safe(JU.onThisDayCard); if (otd) out.push({ el: h('div', { class: 'mind' }, otd), score: 26 }); }
-  const pins = safe(TU.pinnedCard); if (pins) out.push({ el: h('div', { class: 'mind' }, pins), score: 22 });
+  if (b.overdue.length || b.today.length) { const tk = safe(TU.tasksCard); if (tk) out.push({ id: 'tasks', name: 'Tasks', el: h('div', { class: 'mind' }, tk), score: b.overdue.length ? 70 : 55 }); }
+  const rate = safe(TU.rateCard); if (rate) out.push({ id: 'rate', name: 'How today felt', el: h('div', { class: 'mind' }, rate), score: s.dayLog?.[keyOf(now)] ? 12 : 50 });
+  if (open) { const otd = safe(JU.onThisDayCard); if (otd) out.push({ id: 'onthisday', name: 'On this day', el: h('div', { class: 'mind' }, otd), score: 26 }); }
+  const pins = safe(TU.pinnedCard); if (pins) out.push({ id: 'pinned', name: 'Pinned notes', el: h('div', { class: 'mind' }, pins), score: 22 });
   return out;
 }
 /** For Plan › Aims: what points at each aim (tasks open/done, habits, journal entries, notes). */

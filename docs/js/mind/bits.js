@@ -2,6 +2,7 @@
 // the tick button, confirm-twice buttons, Undo, and voice dictation. DOM only; the rules live in mind/journal/notes.
 import { h, toast, keyOf, fromKey, relDay } from './util.js';
 import * as M from './mind.js';
+import { ico } from '../icons.js';
 
 /** Filled by app.js: S(), update(fn), sheet(content), render(), go(view, part), undoTo(before), cheer(el), goals(), apps(), kinds(date), journalOpen(), unlock(after) */
 export const ctx = {};
@@ -46,7 +47,7 @@ export function tick(on, label, onToggle, color = '') {
 // ════════════════════════════════════════ voice dictation (the browser's own speech input, where it has one)
 const Rec = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 export const canDictate = () => !!Rec;
-/** A 🎙 button that types what you say into `target` (an input or textarea). Hidden where the browser has no speech input. */
+/** A button that types what you say into `target` (an input or textarea). Hidden where the browser has no speech input. */
 export function micButton(target, lang = 'en-GB') {
   if (!Rec) return null;
   let rec = null;
@@ -57,9 +58,9 @@ export function micButton(target, lang = 'en-GB') {
     rec.onresult = (ev) => { let txt = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) txt += ev.results[i][0].transcript; if (!txt) return;
       const v = target.value, sp = v && !/\s$/.test(v) ? ' ' : ''; target.value = v + sp + txt.trim(); target.dispatchEvent(new Event('input', { bubbles: true })); };
     rec.onerror = (ev) => { if (ev.error === 'not-allowed') toast('Allow the microphone to dictate', 'err'); };
-    rec.onend = () => { rec = null; b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.textContent = '🎙'; };
-    rec.start(); b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); b.textContent = '■ Stop';
-  } }, '🎙');
+    rec.onend = () => { rec = null; b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.replaceChildren(ico('mic')); };
+    rec.start(); b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); b.replaceChildren(ico('stop'), 'Stop');
+  } }, ico('mic'));
   new MutationObserver((_, mo) => { if (!b.isConnected) { rec?.stop(); mo.disconnect(); } }).observe(document.body, { childList: true, subtree: true });
   return b;
 }
