@@ -4,6 +4,7 @@
 // #tag, @person and +place written anywhere in an entry are picked up as its tags, people and places.
 import { keyOf, fromKey, addDays, startOfDay, uid, fmtDate, DAY_NAMES, MONTHS } from './util.js';
 import { AREAS, weekStartOf } from './mind.js';
+import { appName } from './feed.js';
 
 const rec = (o) => Object.values(o || {});
 const tomb = (s, key) => ({ ...(s.deleted || {}), [key]: Date.now() });
@@ -34,7 +35,7 @@ export const METHODS = [
 export const methodOf = (id) => METHODS.find(m => m.id === id) || METHODS[0];
 
 // ════════════════════════════════════════ tags, people, places
-const TAG = /(^|[\s(])#([\p{L}\p{N}_-]{1,40})/gu, PERSON = /(^|[\s(])@([\p{L}][\p{L}\p{N}_.-]{0,40})/gu, PLACE = /(^|[\s(])\+([\p{L}][\p{L}\p{N}_-]{0,40})/gu;
+const TAG = /(^|[\s(])#([\p{L}\p{N}_-]{1,40})/gu, PERSON = /(^|[\s(])@([\p{L}][\p{L}\p{N}_.-]{0,80})/gu, PLACE = /(^|[\s(])\+([\p{L}][\p{L}\p{N}_-]{0,40})/gu;
 const pick = (txt, re) => [...new Set([...String(txt || '').matchAll(re)].map(m => m[2].replace(/[._-]+$/, '')))];
 /** {tags, people, places} written in a text: "#work", "@Sara", "+Riyadh" (underscores read as spaces: "@Dr_Ann" → "Dr Ann"). */
 export function marks(txt) {
@@ -58,12 +59,12 @@ export function preview(e, n = 90) { const t = entryText(e).trim().replace(/\s*\
 /** Save an entry (new or edited). Marks are read from the words; tags you set by hand stay. */
 export function saveEntry(s, e) {
   const id = e.id || uid(), now = Date.now(), cur = s.journal?.[id];
-  const text = String(e.text ?? cur?.text ?? '').slice(0, 50000);
-  const answers = {}; for (const [k, v] of Object.entries(e.answers ?? cur?.answers ?? {})) answers[k] = Array.isArray(v) ? v.map(x => String(x).slice(0, 400)).filter(Boolean).slice(0, 10) : String(v || '').slice(0, 8000);
+  const text = String(e.text ?? cur?.text ?? '');   // a page is as long as you make it: never cut
+  const answers = {}; for (const [k, v] of Object.entries(e.answers ?? cur?.answers ?? {})) answers[k] = Array.isArray(v) ? v.map(x => String(x)).filter(Boolean) : String(v || '');
   const date = /^\d{4}-\d\d-\d\d$/.test(e.date || '') ? e.date : cur?.date || keyOf(new Date());
   const draft = { ...(cur || {}), ...e, id, date, method: methodOf(e.method || cur?.method).id, text, answers };
   const mk = marks(entryText(draft));
-  const own = (k) => [...new Set([...(Array.isArray(e[k]) ? e[k] : cur?.[`${k}Own`] || []), ...mk[k]].map(x => String(x).slice(0, 40)))].slice(0, 30);
+  const own = (k) => [...new Set([...(Array.isArray(e[k]) ? e[k] : cur?.[`${k}Own`] || []), ...mk[k]].map(x => String(x).slice(0, 80)))].slice(0, 60);
   const out = { ...draft, mood: clampScore(draft.mood), energy: clampScore(draft.energy), rating: clampScore(draft.rating), tags: own('tags'), people: own('people'), places: own('places'),
     tagsOwn: Array.isArray(e.tags) ? e.tags : cur?.tagsOwn || [], aimIds: Array.isArray(draft.aimIds) ? draft.aimIds.slice(0, 6) : [], createdAt: cur?.createdAt || e.createdAt || now, at: now };
   return { ...s, journal: { ...s.journal, [id]: out } };
@@ -196,13 +197,15 @@ export function markCloud(s) {
 // ════════════════════════════════════════ export
 const longDate = (k) => { const d = fromKey(k); return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
 /** Your journal as Markdown, oldest first (from/to: date keys, both optional). */
-export function toMarkdown(s, { from = '', to = '' } = {}) {
-  const list = entriesList(s).filter(e => (!from || e.date >= from) && (!to || e.date <= to)).reverse();
+export function toMarkdown(s, { from = '', to = '', notes = [] } = {}) {
+  const list = [...entriesList(s), ...notes].filter(e => (!from || e.date >= from) && (!to || e.date <= to)).sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || a.at || 0) - (b.createdAt || b.at || 0));
   const out = [`# Journal${from || to ? ` · ${from ? fmtDate(fromKey(from)) : '…'} – ${to ? fmtDate(fromKey(to)) : '…'}` : ''}`, ''];
   let day = '';
   for (const e of list) {
     if (e.date !== day) { out.push(`## ${longDate(e.date)}`, ''); day = e.date; }
+    if (e.ref) { out.push(`### ${[appName(e.app), e.title, e.place].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}${e.stars ? ` · ${e.stars}/5` : ''}${e.mood ? ` · mood ${MOODS[e.mood - 1]} ${e.mood}/5` : ''}`, '', e.text, ''); continue; }
     const m = methodOf(e.method), bits = [];
+    if (e.shift?.place) bits.push([e.shift.place, e.shift.part, e.shift.hours].filter(Boolean).join(' '));
     if (e.mood) bits.push(`mood ${MOODS[e.mood - 1]} ${e.mood}/5`); if (e.energy) bits.push(`energy ${e.energy}/5`); if (e.rating) bits.push(`rated ${e.rating}/5`);
     out.push(`### ${m.name}${bits.length ? ` · ${bits.join(' · ')}` : ''}`, '');
     if (e.text) out.push(e.text, '');

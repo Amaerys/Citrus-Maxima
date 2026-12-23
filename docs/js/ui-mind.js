@@ -9,6 +9,8 @@ import * as N from './mind/notes.js';
 import * as LK from './mind/lock.js';
 import * as R from './mind/roster.js';
 import * as D from './mind/day.js';
+import * as F from './mind/feed.js';
+import { takeLink } from './mind/write-ui.js';
 import * as CZ from './mind/custom.js';
 import { ctx } from './mind/bits.js';
 import * as JU from './mind/journal-ui.js';
@@ -54,8 +56,9 @@ export const mindSheetOpen = () => !!topSheet();
 
 // ── the kind of day, from Opus's shifts (Bergamot's day.js reads them through roster.js)
 let rawSeen = null;
+const rota = () => { if (rt.shiftsRaw && rt.shiftsRaw !== rawSeen) { rawSeen = rt.shiftsRaw; R.set(rt.shiftsRaw, { keep: false }); } };
 function kinds(date) {
-  if (rt.shiftsRaw && rt.shiftsRaw !== rawSeen) { rawSeen = rt.shiftsRaw; R.set(rt.shiftsRaw, { keep: false }); }
+  rota();
   try { const k = D.dayKind(date); return { kind: k.kind, label: D.KIND_LABEL[k.kind] || 'Day', text: k.shift?.status === 'work' ? D.shiftText(k.shift) : '' }; }
   catch { return { kind: 'unknown', label: 'Rota not known', text: '' }; }
 }
@@ -76,6 +79,7 @@ export function initMind({ render, go }) {
     S, update: (fn) => MS.update(fn), sheet, render, undoTo, cheer, kinds,
     go: (v, p) => { if (v === 'journal' && p) JU.journalPart(p); if (v === 'notes' && p) NU.notesPart(p); if (PARTS.some(([id]) => id === v)) setPart(v); go('mind'); },
     goals: () => M.cleanGoals(goalsOf(rt.s)), apps: () => rt.statuses || {}, hasShifts: () => !!rt.shiftsRaw?.days,
+    shift: (k) => { rota(); try { return R.shiftCard(k); } catch { return null; } }, roster: () => { rota(); return R.people(); }, rosterNames: () => { rota(); return R.people().map((p) => p.name); }, feeds: () => rt.feeds || {},
     journalOpen: () => LK.isOpen(), inbox: () => [], migrateNow: () => importAgain(),
     readEntry: (id) => JU.readSheet(id), openTask: (id) => KU.taskSheet(id), openNoteByTitle: (t) => NU.openByTitle(t),
     focusCapture: () => { ctx.refocus = '.cap-in'; },
@@ -93,6 +97,9 @@ function applyMindLook() { const c = CZ.custom(S()); D.setTiming(c.day); documen
 export function setPart(p) { if (!PARTS.some(([id]) => id === p)) return; mv.part = p; try { localStorage.setItem('citrus.mindPart', p); } catch {} }
 export const part = () => mv.part;
 /** Deep links: ?do=journal|write|notes|note|tasks|task|habits|habit|search → [part, then what to open]. */
+let linkPage = null;
+/** "Write in journal" from another app: ?do=write&date=…&from=…#page=…: the words are kept before the address is cleaned. */
+export function writeLink(q, hash) { if (q.get('do') !== 'write' || !q.get('date')) return false; linkPage = takeLink(q, hash); if (!linkPage) return false; setPart('journal'); setTimeout(() => { const p = linkPage; linkPage = null; if (p) JU.fromLink(p); }, 0); return true; }
 export function mindAction(action) {
   const DO = { mind: ['journal'], journal: ['journal'], write: ['journal', () => JU.writeSheet('journal', { fresh: true })], notes: ['notes'], note: ['notes', () => NU.noteSheet(null)], tasks: ['tasks'], task: ['tasks', () => KU.taskSheet(null)], habits: ['habits'], habit: ['habits', () => KU.habitSheet(null)], search: ['notes', () => openSearch()] };
   const d = DO[action]; if (!d) return false;
@@ -115,6 +122,7 @@ export function openSearch() {
       ...(open ? J.entriesList(s).slice(0, 4).map((e) => ({ name: `📔 ${fmtDate(new Date(e.date + 'T12:00'))} · ${J.methodOf(e.method).name}`, sub: J.preview(e, 80), open: () => JU.readSheet(e.id) })) : [])];
     else {
       hits = N.searchAll(s, q, { journal: open, limit: 24 }).map((x) => ({ name: `${x.kind === 'note' ? '📝' : '📔'} ${x.title}`, sub: x.snippet, open: () => (x.kind === 'note' ? NU.noteSheet(x.id) : JU.readSheet(x.id)) }));
+      if (open) for (const r of F.timeline([], F.items(rt.feeds, CZ.custom(s).journal.feedsOff, s.journal), { q }).slice(0, 8)) hits.push({ name: `${F.appIcon(r.e.app)} ${r.e.title || F.appName(r.e.app)}`, sub: `${fmtDate(new Date(r.date + 'T12:00'))} · ${r.e.text.slice(0, 80)}`, open: () => { if (r.e.url) window.open(`${r.e.url}${r.e.url.includes('?') ? '&' : '?'}from=citrus`, '_blank', 'noopener'); } });
       for (const t of Object.values(s.tasks || {})) if (t.title.toLowerCase().includes(qq)) hits.push({ name: `${t.done ? '☑' : '☐'} ${t.title}`, sub: `task${t.due ? ` · due ${fmtDate(new Date(t.due + 'T12:00'))}` : ''}`, open: () => KU.taskSheet(t.id) });
       for (const x of M.activeHabits(s)) if (x.name.toLowerCase().includes(qq)) hits.push({ name: `🔁 ${x.name}`, sub: `habit · ${M.habitFreqLabel(x)}`, open: () => KU.habitSheet(x.id) });
       hits = hits.slice(0, 30);
@@ -176,7 +184,7 @@ function moreCard() {
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       h('button', { class: 'btn sm', type: 'button', onClick: () => importAgain() }, s.migrated && s.migrated.from === 'citrus' ? 'Bring over again from the old Citrus' : 'Bring over from the old Citrus'),
       h('button', { class: 'btn sm ghost', type: 'button', onClick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([MS.exportJSON()], { type: 'application/json' })), download: `citrus-mind-${keyOf(new Date())}.json` }); document.body.append(a); a.click(); setTimeout(() => a.remove(), 1000); } }, '⬇ Mind backup')),
-    h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Mind is saved on this device at once and on Drive in your Citrus folder (mind-state.json). Journal words and note bodies never leave that file.'));
+    h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Mind is saved on this device at once and on Drive in your Citrus folder (mind-state.json). Journal words and note bodies never leave that file; the facts you keep about people also go to people-facts.json beside it, for Sudachi and Opus. The backup holds your own pages; notes from other apps are in those apps’ backups (Export can include them).'));
 }
 
 /** The Mind tab: a part picker, then Bergamot's own screen for that part. */

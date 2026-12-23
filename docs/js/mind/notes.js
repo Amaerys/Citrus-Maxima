@@ -84,7 +84,7 @@ function inline(t, ctx) {
   x = x.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_, pre, u) => pre + keep(`<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\//, '').slice(0, 50)}</a>`));
   x = x.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/(^|\W)_([^_\s][^_]*)_(?=\W|$)/g, '$1<i>$2</i>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
   x = x.replace(/(^|[\s(>])#([\p{L}\p{N}_-]{1,40})/gu, '$1<span class="tag" data-tag="$2">#$2</span>');
-  x = x.replace(/(^|[\s(>])@([\p{L}][\p{L}\p{N}_.-]{0,40})/gu, '$1<span class="who">@$2</span>');
+  x = x.replace(/(^|[\s(>])@([\p{L}][\p{L}\p{N}_.-]{0,80})/gu, (_, pre, w) => { const end = /[._-]*$/.exec(w)[0], nm = w.slice(0, w.length - end.length).replace(/_/g, ' '); return `${pre}<span class="who" data-who="${nm}">${nm}</span>${end}`; });   // "@Sara_Ali" reads as a name
   for (let i = 0; i < 3 && /\u0000\d+\u0000/.test(x); i++) x = x.replace(/\u0000(\d+)\u0000/g, (_, i2) => kept[+i2]);
   return x;
 }

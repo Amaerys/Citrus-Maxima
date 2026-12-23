@@ -16,6 +16,8 @@ import { addDays, startOfDay } from './util.js';
 import * as MSY from './mind-sync.js';
 import * as MS from './mind/store.js';
 import * as M from './mind/mind.js';
+import * as FEED from './mind/feed.js';
+import { FACTS_FILE, factsFile, factsList } from './mind/people.js';
 
 export const rt = {
   s: ST.load(),
@@ -23,6 +25,7 @@ export const rt = {
   shiftsRaw: ST.cacheGet('shifts', null),
   events: ST.cacheGet('events', {}),                // date → [{start,end,title}]
   eventsAt: 0, reviews: ST.cacheGet('reviews', {}), reviewsAt: 0,
+  feeds: ST.cacheGet('feeds', {}),                  // app id → { file, at, entries }: notes of your other apps, read only (mind/feed.js)
   files: ST.cacheGet('files', {}),                  // file id → modifiedTime last read
   syncing: false, lastSync: ST.cacheGet('lastSync', 0), problems: [], organisedAt: ST.cacheGet('organisedAt', 0), organiseReport: ST.cacheGet('organiseReport', null),
   citrusFolder: '', dirty: false,
@@ -95,6 +98,13 @@ export async function syncAll({ manual = false, light = false } = {}) {
           if (rt.shiftsRaw && rt.files[f.id] === f.modifiedTime) return;
           const raw = await G.readJson(f.id); if (raw?.days) { setCache('shiftsRaw', raw); ST.cacheSet('shifts', raw); } rt.files[f.id] = f.modifiedTime;
         });
+        // notes your other apps share with the journal (journal.json in their own folder): read only when the file changed
+        await pool(FEED.FEED_APPS.map((a) => a[0]), 5, async (app) => {
+          const dir = await G.tagged(app); if (!dir) return; const f = await G.child(dir, FEED.FEED_FILE), cur = rt.feeds[app];
+          if (!f) { if (cur) { const { [app]: _, ...rest } = rt.feeds; setCache('feeds', rest); } return; }
+          if (cur?.file === `${f.id}@${f.modifiedTime}`) return;
+          const entries = FEED.clean(await G.readJson(f.id), app); if (entries) setCache('feeds', { ...rt.feeds, [app]: { file: `${f.id}@${f.modifiedTime}`, entries } });
+        });
         if (manual || Date.now() - rt.eventsAt > 15 * 60000) await step('calendar', async () => {
           const from = startOfDay(new Date()), days = 14, evs = [];
           for (const c of ST.setting(rt.s, 'calendars') || ['primary']) evs.push(...await G.events(c, from, addDays(from, days)).catch((e) => { if (e.auth) throw e; return []; }));
@@ -105,6 +115,7 @@ export async function syncAll({ manual = false, light = false } = {}) {
       }
       // 3. write back: state, plan.json, the Citrus calendar
       if (rt.dirty) await step('save', async () => { const f = await G.putJson(rt.citrusFolder, ST.REMOTE_NAME, ST.prune(rt.s)); rt.files[f.id] = f.modifiedTime; rt.dirty = false; try { localStorage.removeItem('citrus.dirty'); } catch {} });
+      { const m = MS.get(); if (factsList(m).length || Object.keys(m.deleted || {}).some((k) => k.startsWith('fact:'))) await step('people', () => G.putJson(rt.citrusFolder, FACTS_FILE, factsFile(m))); }
       if (rt.s.imported) await step('plan.json', () => G.putJson(rt.citrusFolder, 'plan.json', PJ.build({ s: rt.s, model: model(), suggestions: suggestions(10).list })));
       if (ST.setting(rt.s, 'pushCalendar')) await step('calendar', () => CAL.sync(G, rt.s, { from: addDays(startOfDay(new Date()), -1) }));
       if (!light && ST.setting(rt.s, 'pushDates') !== null) { const st = DT.stamp(rt.statuses, rt.s); if (manual || st !== ST.cacheGet('dates', '')) await step('dates', async () => { await DT.sync(G, rt.s, rt.statuses); ST.cacheSet('dates', st); }); }

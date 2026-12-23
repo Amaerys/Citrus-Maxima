@@ -16,6 +16,7 @@ function defaults() {
     version: 1,
     app: 'citrus-mind',
     updatedAt: 0,
+    facts: {},                // id -> {name, key, text, date, at}   small things you kept about a person (people.js)
     journal: {},              // id -> {date, method, text, answers {k: text | [lines]}, mood 1-5, energy 1-5, rating, scores (wheel), tags[], people[], places[], aimIds[], createdAt, at}
     notes: {},                // id -> {title, body (Markdown), tags[], folder, pinned, aimId, createdAt, at}
     tasks: {},                // id -> {title, done, doneAt, due, remindAt, est, pri, aimId, area, notes, src, srcApp, createdAt, at}
@@ -37,11 +38,11 @@ function defaults() {
 // Map collections whose values are records (objects): collection -> tombstone prefix. The merge and the sanitizer both read this table,
 // so a collection added here is cleaned on load and merged record by record.
 export const RECORD_MAPS = {
-  journal: 'jrnl', notes: 'note', tasks: 'task', habits: 'habit', dayLog: 'daylog', reminders: 'rem', inboxLog: 'inbox',
+  journal: 'jrnl', notes: 'note', tasks: 'task', habits: 'habit', dayLog: 'daylog', reminders: 'rem', inboxLog: 'inbox', facts: 'fact',
 };
 // Fields the views use without checking (`.toLowerCase()`, `.filter()`): repaired to the right type rather than dropping the record.
 const FIELDS = {
-  journal: { date: 's', method: 's', text: 's', tags: 'a', people: 'a', places: 'a' }, notes: { title: 's', body: 's', tags: 'a', folder: 's' }, tasks: { title: 's', due: 's' }, habits: { name: 's' },
+  journal: { date: 's', method: 's', text: 's', tags: 'a', people: 'a', places: 'a' }, notes: { title: 's', body: 's', tags: 'a', folder: 's' }, tasks: { title: 's', due: 's' }, habits: { name: 's' }, facts: { name: 's', text: 's', date: 's' },
 };
 const CELL_MAPS = ['habitLog'];                            // id -> dateKey -> cell record
 const NUM_MAPS = ['deleted', 'stamps'];          // key -> number

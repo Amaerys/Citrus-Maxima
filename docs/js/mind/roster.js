@@ -27,7 +27,8 @@ export function clean(j) {
     if (!isObj(d) || !DAY.test(d.date || '')) continue;
     const kind = ['work', 'off', 'leave', 'other', 'unknown'].includes(d.kind) ? d.kind : 'unknown';
     const x = { date: d.date, kind, code: str(d.code, 12) };
-    if (kind === 'work') { Object.assign(x, { type: str(d.type, 4), site: str(d.site, 60), label: str(d.label, 60) }); const a = mins(d.start), b = mins(d.end); if (a != null && b != null && a !== b) { x.start = a; x.end = b <= a ? b + 1440 : b; } }
+    if (kind === 'work') { Object.assign(x, { type: str(d.type, 4), site: str(d.site, 60), label: str(d.label, 60) }); const a = mins(d.start), b = mins(d.end); if (a != null && b != null && a !== b) { x.start = a; x.end = b <= a ? b + 1440 : b; }
+      x.place = str(d.place, 40); x.part = str(d.part, 10); x.team = (Array.isArray(d.team) ? d.team : []).slice(0, 30).map(n => str(n, 80)).filter(Boolean); }
     if (kind === 'leave') x.label = str(d.label, 40);
     days[d.date] = x;
   }
@@ -63,6 +64,15 @@ export function people() {
   const s = S(); if (!s) return [];
   if (!cache) cache = Object.entries(s.roster).filter(([k]) => k !== s.me?.key).map(([key, r]) => ({ key, name: r.name, unit: r.unit, units: [r.unit], group: groupOf(r.unit) })).sort((a, b) => a.name.localeCompare(b.name));
   return cache;
+}
+/** Your worked shift on a day, for the top of a page: { place, part, hours, with: [names] } or null. Opus names the place and says who was
+ *  on; for an older Opus file the people come from the roster (same place, hours that meet). Nights belong to the day they start on. */
+export function shiftCard(date) {
+  const s = S(); if (!s) return null; const k = typeof date === 'string' ? date : keyOf(date), d = s.days[k]; if (!d || d.kind !== 'work') return null;
+  const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''}`, t = d.type || typeOf(d.code);
+  let team = d.team || [];
+  if (!team.length && d.start != null) team = people().filter(p => { if (p.unit !== 'gp') return false; const x = shiftOf(p.key, k); return x?.kind === 'work' && x.site && x.site === d.site && x.start != null && Math.min(x.end, d.end) - Math.max(x.start, d.start) > 60; }).map(p => p.name);
+  return { place: d.place || d.site || d.code || '', part: d.part || { D: 'Day', E: 'Eve', N: 'Night' }[t] || '', hours: d.start != null ? `${hm(d.start)}–${hm(d.end)}` : '', with: team };
 }
 export const person = (key) => people().find(p => p.key === key) || null;
 export const unitOf = (key) => S()?.roster[key]?.unit || '';

@@ -80,6 +80,7 @@ async function manualSync() { if (!G.isSignedIn()) { toast(G.wasSignedIn() ? 'Go
 // deep links: ?do=plan|apps|today|settings, ?from=<app> ("Back from Opus"), #plan etc.
 function incoming() {
   const q = new URLSearchParams(location.search); let changed = false;
+  if (MIND.writeLink(q, location.hash)) { view.tab = 'mind'; history.replaceState(null, '', location.pathname); return; }
   const d = (q.get('do') || location.hash.slice(1)).toLowerCase(); if (TABS.some(([id]) => id === d)) { view.tab = d; changed = true; } else if (MIND.mindAction(d)) { view.tab = 'mind'; changed = true; }
   const from = (q.get('from') || '').toLowerCase(); if (from) { const a = byId(from) || familyApps().find((x) => x.name.toLowerCase() === from); if (a) toast(`Back from ${a.name}`); changed = true; setTimeout(() => syncAll({}).catch(() => {}), 400); }
   if (changed || location.hash) history.replaceState(null, '', location.pathname);
@@ -119,8 +120,8 @@ export function boot() {
   const wantSW = 'serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('sw'));
   G.takeRedirect();
   try { const t = localStorage.getItem('citrus.tab'); if (TABS.some(([id]) => id === t)) view.tab = t; } catch {}
-  incoming();
   MIND.initMind({ render, go });
+  incoming();
   subscribe(render); G.onAuth(render);
   let lastW = wide(); addEventListener('resize', () => { if (wide() !== lastW) { lastW = wide(); render(); } });
   render();

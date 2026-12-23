@@ -28,6 +28,7 @@ mk('state.json', cit, { content: { app: 'citrus', updatedAt: 5, tasks: { ot1: { 
   memos: { om1: { title: 'Ideas', body: 'Some ideas', at: 3 } }, aims: { oa1: { id: 'oa1', title: 'Keep my certificates current', status: 'active' } } } });
 const now = new Date(), iso = now.toISOString();
 const opus = mk('Mandarin', root, { folder: true, props: { citrusApp: 'mandarin' } });
+mk('journal.json', opus, { content: { app: 'mandarin', kind: 'journal-feed', contract: 1, updatedAt: iso, entries: [{ id: key(day(-3)), date: key(day(-3)), title: 'UPV night', text: 'Quiet test night', mood: 4 }] } });
 mk('shifts.json', opus, { content: { app: 'mandarin', me: { name: 'Test' }, days: [
   { date: key(day(0)), kind: 'work', code: 'D1', label: 'Day ER', start: '09:00', end: '21:00', with: ['A', 'B'] },
   { date: key(day(1)), kind: 'work', code: 'N1', label: 'Night ER', start: '21:00', end: '09:00', overnight: true },
@@ -206,6 +207,12 @@ async function google(route) {
   await page.locator('.ck-tab', { hasText: 'Mind' }).click(); await page.waitForTimeout(300); ok(await page.locator('.ck-col[data-tab="mind"] .mind-top').count() === 1, 'Mind in the cockpit'); await page.screenshot({ path: `${SHOTS}/cockpit-mind.png` });
   const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); ok(!hscroll, 'no horizontal scroll (cockpit)');
   await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(300); ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'no horizontal scroll (360px)');
+  // one journal: a shift note arrives by link, the page is saved with a fact, other apps' notes are read, the facts file holds no page
+  const jl = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'); await page.goto(`${base}/?do=write&date=${key(day(-1))}&from=mandarin#page=${jl({ text: 'A made-up shift. ', mood: 4 })}`); await page.waitForTimeout(900);
+  ok(!page.url().includes('page='), 'the words leave the address'); const ta = page.locator('.sheet-bg textarea').first(); ok((await ta.inputValue()).startsWith('A made-up shift.'), 'the shift note is in the page');
+  await ta.click(); await page.keyboard.press('Control+End'); await page.keyboard.type('With @Test_Colleague (likes tea).'); await page.locator('.fact-offer').first().click(); await page.locator('.sheet-bg button', { hasText: /^Save/ }).first().click(); await page.waitForTimeout(400);
+  await page.locator('[aria-label="Sync now"]').first().click(); await page.waitForTimeout(200); await page.waitForFunction(() => !window.__citrus.rt.syncing, null, { timeout: 15000 }); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => window.__citrus.rt.feeds?.mandarin?.entries?.length) === 1, 'notes of Opus are read'); const pf = Object.values(files).find((f) => f.name === 'people-facts.json'); ok(pf && pf.content.includes('likes tea') && !pf.content.includes('made-up'), 'the facts file holds the fact and not the page');
   // offline after the SW took control
   await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForTimeout(500);
   const ctl = await page.evaluate(() => !!navigator.serviceWorker.controller); ok(ctl, 'service worker controls the page');

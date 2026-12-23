@@ -9,8 +9,12 @@ import * as LK from './lock.js';
 import * as CZ from './custom.js';
 import { ctx, S, up, now, field, pick, aimSelect, aimTitle, confirmBtn, undoToast, plural, micButton, download } from './bits.js';
 import { spark, radar, bars } from './viz.js';
+import * as P from './people.js';
+import * as F from './feed.js';
+import * as W from './write-ui.js';
 
-const ui = { seg: 'entries', q: '', mark: '', month: '' };
+const ui = { seg: 'entries', q: '', month: '', f: {}, more: false, person: '' };
+const notes = () => F.items(ctx.feeds(), cfg().feedsOff, S().journal);   // the notes of your other apps, read only
 export function journalPart(p) { if (['entries', 'calendar', 'trends', 'marks'].includes(p)) ui.seg = p; }
 const longDate = (k) => { const d = fromKey(k); return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now().getFullYear() ? ` ${d.getFullYear()}` : ''}`; };
 const face = (m) => m ? J.MOODS[m - 1] : '✎';
@@ -19,7 +23,7 @@ const cfg = () => CZ.custom(S()).journal;
 // ───────────────────────────────────────── the lock
 export function lockGate({ compact = false } = {}) {
   const pin = h('input', { type: 'password', inputmode: 'text', autocomplete: 'current-password', placeholder: 'PIN or passphrase', 'aria-label': 'Journal PIN', 'data-nodirty': '1' });
-  const go = async () => { if (await LK.unlock(pin.value)) { ctx.render(); toast('Journal open', 'ok'); } else { pin.value = ''; pin.focus(); toast('That is not it', 'err'); } };
+  const go = async () => { if (await LK.unlock(pin.value)) { ctx.render(); toast('Journal open', 'ok'); const a = W.arrived()[0]; if (a) openArrived(a); } else { pin.value = ''; pin.focus(); toast('That is not it', 'err'); } };
   pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   return h('div', { class: `card lockcard ${compact ? 'slim' : ''}` }, h('div', { class: 'lock-ico', 'aria-hidden': 'true' }, '🔒'), h('div', { class: 'title' }, 'Your journal is locked'),
     compact ? null : h('div', { class: 'small muted' }, 'Notes, tasks and habits stay open. The lock card under Mind › Journal changes this.'),
@@ -30,7 +34,8 @@ export function lockGate({ compact = false } = {}) {
 export function pageCard({ onToday = false } = {}) {
   const s = S(), n = now(), tk = keyOf(n), st = J.writingStats(s, n), mine = J.entriesOn(s, tk);
   const pr = J.promptFor(n, { today: ctx.kinds(n).kind, tomorrow: ctx.kinds(addDays(n, 1)).kind }, s), showPrompt = cfg().prompts;
-  return h('div', { class: 'card page' }, h('div', { class: 'row' }, h('div', { class: 'eyebrow grow' }, onToday ? 'Today’s page' : longDate(tk)), h('span', { class: 'tiny dim' }, J.streakLine(st))),
+  const shift = W.shiftNote(tk);
+  return h('div', { class: 'card page' }, W.arrived().slice(0, 2).map(arrivedRow), h('div', { class: 'row' }, h('div', { class: 'eyebrow grow' }, onToday ? 'Today’s page' : longDate(tk)), h('span', { class: 'tiny dim' }, J.streakLine(st))), shift ? W.shiftLine(shift) : null,
     showPrompt && !mine.length ? h('p', { class: 'prompt' }, pr.text) : null,
     mine.length ? h('div', { class: 'mlist' }, mine.map(e => entryRow(e, { date: false }))) : null,
     h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { class: 'btn primary', onClick: () => writeSheet(mine.length ? 'journal' : cfg().defaultMethod, { prompt: showPrompt && !mine.length && cfg().defaultMethod === 'journal' ? pr.text : '', fresh: true }) }, mine.length ? '＋ Write more' : '✍️ Write'),
@@ -40,7 +45,33 @@ export function entryRow(e, { date = true } = {}) {
   const m = J.methodOf(e.method);
   return h('div', { class: 'mrow entry clickable', onClick: () => readSheet(e.id) }, h('span', { class: 'mood', 'aria-hidden': 'true' }, face(e.mood)),
     h('div', { class: 'grow' }, h('div', { class: 'mtitle' }, date ? `${longDate(e.date)} · ${m.name}` : m.name), h('div', { class: 'msub serif-prev' }, J.preview(e, 110) || '…'),
-      (e.tags.length || e.people.length) ? h('div', { class: 'msub' }, [...e.tags.slice(0, 4).map(t => h('span', { class: 'tag' }, `#${t}`)), ...e.people.slice(0, 3).map(p => h('span', { class: 'who' }, `@${p}`))]) : null));
+      (e.tags.length || e.people.length || e.shift?.place) ? h('div', { class: 'msub' }, [e.shift?.place ? h('span', { class: 'at' }, [e.shift.place, e.shift.part].filter(Boolean).join(' · ')) : null, ...e.tags.slice(0, 4).map(t => h('span', { class: 'tag' }, `#${t}`)), ...e.people.slice(0, 3).map(p => h('span', { class: 'who' }, `@${p}`))]) : null));
+}
+/** A note from another app: read here, opened and changed there. A long one unfolds in place. */
+export function noteRow(n, { date = true } = {}) {
+  const long = n.text.length > 220, txt = h('div', { class: `msub serif-prev feed-t ${long ? 'cut' : ''}` }, n.text), more = long ? h('button', { type: 'button', class: 'linkish feed-more', onClick: () => { const cut = txt.classList.toggle('cut'); more.textContent = cut ? 'Read all' : 'Less'; } }, 'Read all') : null;
+  const bits = [F.appName(n.app), n.stars ? `${'★'.repeat(Math.floor(n.stars))}${n.stars % 1 ? '½' : ''}` : '', n.people.length ? n.people.slice(0, 3).map(p => `@${p}`).join(' ') : ''].filter(Boolean);
+  const head = h(n.url ? 'a' : 'div', { class: 'feed-h', ...(n.url ? { href: `${n.url}${n.url.includes('?') ? '&' : '?'}from=citrus`, target: '_blank', rel: 'noopener', 'aria-label': `${n.title || F.appName(n.app)}, ${longDate(n.date)}: open in ${F.appName(n.app)}` } : {}) }, h('div', { class: 'mtitle' }, date ? `${longDate(n.date)} · ${n.title || F.appName(n.app)}` : n.title || F.appName(n.app)), h('div', { class: 'msub' }, h('span', { class: 'src' }, bits.join(' · ')), n.url ? h('span', { class: 'go' }, 'Open ↗') : null));
+  return h('div', { class: 'mrow entry feed' }, h('span', { class: 'mood', 'aria-hidden': 'true' }, n.mood ? J.MOODS[n.mood - 1] : F.appIcon(n.app)), h('div', { class: 'grow' }, head, n.text ? txt : null, more));
+}
+/** A page another app sent (a shift note from Opus), waiting until you save or drop it. */
+function arrivedRow(a) {
+  const c = W.shiftNote(a.date);
+  return h('div', { class: 'banner soft arrived' }, h('span', { class: 'grow small' }, h('b', {}, `From ${F.appName(a.src.split(':')[0])}: ${c ? [c.place, c.part].filter(Boolean).join(' ') + ', ' : ''}${longDate(a.date)}`), a.text ? ` “${a.text.slice(0, 60)}${a.text.length > 60 ? '…' : ''}”` : ''),
+    h('button', { type: 'button', class: 'btn sm', onClick: () => openArrived(a) }, 'Continue'), h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { W.setArrived(a.src, null); ctx.render(); toast('Dropped here. The note is still in Opus.', 'ok', { action: { label: 'Undo', run: () => { W.setArrived(a.src, a); ctx.render(); } } }); } }, 'Drop'));
+}
+/** "Write in journal" was tapped in another app: keep the words first, then open the page (or say the journal is locked). */
+export function fromLink(p) {
+  if (!p.src) { writeSheet('journal', { date: p.date, fresh: true, text: p.text, mood: p.mood }); return; }
+  const was = W.arrived().find(a => a.src === p.src); W.setArrived(p.src, { date: p.date, text: was?.touched && was.text?.trim() ? was.text : p.text, mood: p.mood || was?.mood || 0, touched: !!was?.touched });
+  if (!ctx.journalOpen()) { ctx.go('journal'); toast('Unlock the journal: your page is waiting'); return; }
+  openArrived(W.arrived().find(a => a.src === p.src));
+}
+function openArrived(a) {
+  if (!a) return; const cur = Object.values(S().journal || {}).find(e => e.src === a.src), flat = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  // a page for that shift exists already: open it, and add only words it does not have yet
+  if (cur) { const have = flat(J.entryText(cur)), add = a.text && !have.includes(flat(a.text)) ? a.text : ''; writeSheet(cur.method, { entry: cur, src: a.src, add }); return; }
+  writeSheet('journal', { date: a.date, fresh: true, text: a.text, mood: a.mood, src: a.src });
 }
 export function onThisDayCard() {
   if (!cfg().onThisDay) return null;
@@ -52,45 +83,57 @@ export function onThisDayCard() {
 export function renderJournal() {
   if (!ctx.journalOpen()) return [h('div', { class: 'pg-head' }, h('h1', {}, 'Journal')), lockGate()];
   const s = S(), list = J.entriesList(s);
-  const seg = h('div', { class: 'seg', role: 'tablist' }, [['entries', 'Entries'], ['calendar', 'Calendar'], ['trends', 'Trends'], ['marks', 'Tags & people']].map(([k, l]) => h('button', { role: 'tab', class: ui.seg === k ? 'active' : '', 'aria-selected': String(ui.seg === k), onClick: () => { ui.seg = k; ctx.render(); } }, l)));
+  const seg = h('div', { class: 'seg', role: 'tablist' }, [['entries', 'Entries'], ['calendar', 'Calendar'], ['trends', 'Trends'], ['marks', 'People & tags']].map(([k, l]) => h('button', { role: 'tab', class: ui.seg === k ? 'active' : '', 'aria-selected': String(ui.seg === k), onClick: () => { ui.seg = k; ctx.render(); } }, l)));
   const body = { entries: entriesView, calendar: calendarView, trends: trendsView, marks: marksView }[ui.seg]();
   return [h('div', { class: 'pg-head' }, h('h1', {}, 'Journal'), h('div', { class: 'small muted' }, list.length ? `${plural(list.length, 'entry', 'entries')}${LK.isOn() ? ' · 🔒 locked when you leave' : ''}` : 'A private place to think')),
     pageCard(), onThisDayCard(), h('div', { class: 'segbar' }, seg), body,
-    list.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Take it with you'), h('div', { class: 'small muted' }, 'Your whole journal as one Markdown file (opens in any notes app), or as a PDF to keep or print.'),
+    feedsCard(), list.length || notes().length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Take it with you'), h('div', { class: 'small muted' }, 'Your whole journal as one Markdown file (opens in any notes app), or as a PDF to keep or print.'),
       h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => exportSheet() }, '⬇ Export…'), LK.isOn() ? h('button', { class: 'btn sm ghost', onClick: () => { LK.lockNow(); ctx.render(); } }, '🔒 Lock now') : null)) : null];
 }
 function entriesView() {
-  const s = S(), q = ui.q.trim(), all = J.entriesList(s);
-  if (!all.length) return h('div', { class: 'card empty' }, h('p', {}, 'Your entries will collect here. Write a line or two — that is enough.'));
-  let list = all;
-  if (ui.mark) list = list.filter(e => ui.mark.startsWith('#') ? e.tags.includes(ui.mark.slice(1)) : ui.mark.startsWith('@') ? e.people.includes(ui.mark.slice(1)) : e.places.includes(ui.mark.slice(1)));
-  if (q) { const ids = new Set(N.searchAll(s, q, { limit: 200 }).filter(x => x.kind === 'entry').map(x => x.id)); list = list.filter(e => ids.has(e.id)); }
-  const inp = h('input', { type: 'search', class: 'jr-search', placeholder: 'Search the journal: words, #tag, @person', value: ui.q, 'aria-label': 'Search the journal', onInput: (e) => { ui.q = e.target.value; ctx.render(); ctx.refocus = '.jr-search'; } });
-  const byMonth = {}; for (const e of list.slice(0, 200)) (byMonth[e.date.slice(0, 7)] ||= []).push(e);
-  return [h('div', { class: 'card slim' }, inp, ui.mark ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('span', { class: 'chip sel' }, ui.mark), h('button', { class: 'btn sm ghost', onClick: () => { ui.mark = ''; ctx.render(); } }, 'Clear')) : null),
-    !list.length ? h('div', { class: 'card empty small' }, 'Nothing matches.') : null,
-    ...Object.entries(byMonth).map(([ym, l]) => h('div', { class: 'card' }, h('div', { class: 'title' }, `${MONTHS[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`), h('div', { class: 'mlist' }, l.map(e => entryRow(e)))))];
+  const s = S(), all = J.entriesList(s), nts = notes(), f = ui.f;
+  if (!all.length && !nts.length) return h('div', { class: 'card empty' }, h('p', {}, 'Your entries will collect here. Write a line or two — that is enough.'));
+  const c = F.choices(all, nts), set = (k, v) => { ui.f = { ...ui.f, [k]: v }; if (!v) delete ui.f[k]; ctx.render(); };
+  const rows = F.timeline(all, nts, { ...f, q: ui.q.trim() }, J.entryText);
+  const inp = h('input', { type: 'search', class: 'jr-search', placeholder: 'Search: words, #tag, @person', value: ui.q, 'aria-label': 'Search the journal', onInput: (e) => { ui.q = e.target.value; ctx.render(); ctx.refocus = '.jr-search'; } });
+  const apps = c.apps.length > 1 ? h('div', { class: 'seg wrap feed-apps', role: 'group', 'aria-label': 'Where from' }, [['', 'All'], ...c.apps.sort((x, y) => (y.name === 'citrus') - (x.name === 'citrus')).map(x => [x.name, x.name === 'citrus' ? 'My pages' : F.appName(x.name)])].map(([v, l]) => h('button', { type: 'button', class: (f.app || '') === v ? 'active' : '', 'aria-pressed': String((f.app || '') === v), onClick: () => set('app', v) }, l))) : null;
+  const pickOne = (k, label, list, words = (x) => x) => (list.length ? h('select', { 'aria-label': label, class: f[k] ? 'on' : '', onChange: (e) => set(k, e.target.value) }, h('option', { value: '' }, label), list.slice(0, 80).map(x => h('option', { value: x.name, selected: String(f[k] || '') === String(x.name) }, `${words(x.name)} (${x.n})`))) : null);
+  const on = ['person', 'place', 'mood', 'month', 'tag'].filter(k => f[k]);
+  const filters = ui.more || on.length ? h('div', { class: 'feed-filters' }, pickOne('person', 'Anyone', c.people), pickOne('place', 'Any place', c.places), pickOne('mood', 'Any mood', c.moods, m => `${J.MOODS[m - 1]} ${J.MOOD_WORDS[m - 1]}`), pickOne('month', 'Any month', c.months, m => `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}`), f.tag ? h('span', { class: 'chip sel' }, `#${f.tag}`) : null, on.length ? h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { ui.f = f.app ? { app: f.app } : {}; ui.more = false; ctx.render(); } }, 'Clear') : null) : null;
+  const byMonth = {}; for (const r of rows.slice(0, 200)) (byMonth[r.date.slice(0, 7)] ||= []).push(r);
+  return [h('div', { class: 'card slim' }, h('div', { class: 'row' }, inp, h('button', { type: 'button', class: `btn sm ${on.length ? '' : 'ghost'}`, 'aria-expanded': String(!!filters), onClick: () => { ui.more = !ui.more; ctx.render(); } }, 'Filter')), apps, filters),
+    !rows.length ? h('div', { class: 'card empty small' }, 'Nothing matches.') : null,
+    ...Object.entries(byMonth).map(([ym, l]) => h('div', { class: 'card' }, h('div', { class: 'title' }, `${MONTHS[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`), h('div', { class: 'mlist' }, l.map(r => (r.kind === 'page' ? entryRow(r.e) : noteRow(r.e)))))),
+    rows.length > 200 ? h('p', { class: 'tiny dim center' }, `The newest 200 of ${rows.length}. Search or filter to find older ones.`) : null];
+}
+/** Which of your other apps show their notes here. Only apps that have some are listed. */
+function feedsCard() {
+  const have = F.FEED_APPS.filter(([a]) => ctx.feeds()[a]?.entries?.length); if (!have.length) return null; const off = cfg().feedsOff;
+  return h('div', { class: 'card' }, h('div', { class: 'title' }, 'Notes from your other apps'), h('div', { class: 'small muted' }, 'They show beside your pages and stay in their own app: change or delete one there and it follows here.'),
+    have.map(([a, name, , what]) => h('label', { class: 'tog' }, h('input', { type: 'checkbox', checked: off.includes(a) ? null : true, onChange: (e) => up(s => CZ.setCustom(s, 'journal', { feedsOff: e.target.checked ? off.filter(x => x !== a) : [...off, a] })) }), h('span', {}, `${name}: ${what} (${ctx.feeds()[a].entries.length})`))));
 }
 function calendarView() {
   const s = S(), n = now(), ym = ui.month || keyOf(n).slice(0, 7), [y, mo] = ym.split('-').map(Number), first = new Date(y, mo - 1, 1), days = new Date(y, mo, 0).getDate();
   const by = {}; for (const e of Object.values(s.journal || {})) if (e.date.startsWith(ym)) (by[e.date] ||= []).push(e);
+  const nby = {}; for (const e of notes()) if (e.date.startsWith(ym)) (nby[e.date] ||= []).push(e);
   const shift = (d) => { const x = new Date(y, mo - 1 + d, 1); ui.month = keyOf(x).slice(0, 7); ctx.render(); };
   const grid = h('div', { class: 'cal' }, DAY_SHORT.map(d => h('div', { class: 'dow' }, d.slice(0, 2))));
   for (let i = 0; i < first.getDay(); i++) grid.append(h('div', { class: 'day blank' }));
   for (let d = 1; d <= days; d++) {
-    const k = `${ym}-${String(d).padStart(2, '0')}`, l = by[k] || [], moods = l.map(e => e.mood).filter(Boolean), m = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : 0, kind = ctx.kinds(fromKey(k)).kind;
-    grid.append(h('button', { type: 'button', class: `day ${l.length ? 'has' : ''} ${k === keyOf(n) ? 'today' : ''} k-${kind}`, 'aria-label': `${fmtDate(fromKey(k))}: ${l.length ? plural(l.length, 'entry', 'entries') : 'nothing written'}`, style: m ? { '--m': `var(--mood${m})` } : null, onClick: () => daySheet(k) },
-      h('span', { class: 'n' }, d), l.length ? h('span', { class: 'mdot' }, m ? J.MOODS[m - 1] : '•') : h('span', { class: 'kd' }, { day: 'D', evening: 'E', night: 'N', 'first-night': 'N', postnight: '·', leave: 'L' }[kind] || '')));
+    const k = `${ym}-${String(d).padStart(2, '0')}`, l = by[k] || [], nn = nby[k] || [], moods = [...l, ...nn].map(e => e.mood).filter(Boolean), m = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : 0, kind = ctx.kinds(fromKey(k)).kind;
+    grid.append(h('button', { type: 'button', class: `day ${l.length || nn.length ? 'has' : ''} ${k === keyOf(n) ? 'today' : ''} k-${kind}`, 'aria-label': `${fmtDate(fromKey(k))}: ${l.length ? plural(l.length, 'entry', 'entries') : 'nothing written'}${nn.length ? `, ${plural(nn.length, 'note')} from your apps` : ''}`, style: m ? { '--m': `var(--mood${m})` } : null, onClick: () => daySheet(k) },
+      h('span', { class: 'n' }, d), l.length || nn.length ? h('span', { class: `mdot ${l.length ? '' : 'only-note'}` }, m ? J.MOODS[m - 1] : '•') : h('span', { class: 'kd' }, { day: 'D', evening: 'E', night: 'N', 'first-night': 'N', postnight: '·', leave: 'L' }[kind] || '')));
   }
   const written = Object.keys(by).length;
   return h('div', { class: 'card' }, h('div', { class: 'row' }, h('button', { class: 'btn sm ghost', 'aria-label': 'Previous month', onClick: () => shift(-1) }, '‹'), h('div', { class: 'title grow center' }, `${MONTHS[mo - 1]} ${y}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Next month', onClick: () => shift(1) }, '›')),
     grid, h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, `${plural(written, 'day')} written this month · letters are your shifts from Opus (D day, N night, L leave)`));
 }
 function daySheet(k) {
-  const l = J.entriesOn(S(), k), r = S().dayLog?.[k];
-  const { close } = ctx.sheet([h('h2', {}, longDate(k)), h('div', { class: 'small muted' }, ctx.kinds(fromKey(k)).label),
+  const l = J.entriesOn(S(), k), r = S().dayLog?.[k], nn = F.onDay(notes(), k), c = W.shiftNote(k) || l.find(e => e.shift)?.shift;
+  const { close } = ctx.sheet([h('h2', {}, longDate(k)), c ? W.shiftLine(c) : h('div', { class: 'small muted' }, ctx.kinds(fromKey(k)).label),
     r ? h('div', { class: 'small', style: { margin: '6px 0' } }, `The day felt ${M.DAY_FACES[r.score - 1]} ${r.score}/5${r.note ? ` · ${r.note}` : ''}`) : null,
-    l.length ? h('div', { class: 'mlist' }, l.map(e => entryRow(e, { date: false }))) : h('p', { class: 'small muted' }, 'Nothing written that day.'),
+    l.length ? h('div', { class: 'mlist' }, l.map(e => entryRow(e, { date: false }))) : nn.length ? null : h('p', { class: 'small muted' }, 'Nothing written that day.'),
+    nn.length ? h('div', { class: 'mlist' }, nn.map(x => noteRow(x, { date: false }))) : null,
     h('div', { class: 'row wrap sh-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', onClick: () => { close(); writeSheet('journal', { date: k, fresh: true }); } }, k > keyOf(now()) ? 'Write for that day' : '✍️ Write for that day'))]);
 }
 function trendsView() {
@@ -110,9 +153,26 @@ function trendsView() {
 }
 function marksView() {
   const c = J.markCloud(S());
-  const row = (title, l, pre) => l.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, title), h('div', { class: 'chips' }, l.slice(0, 40).map(x => h('button', { class: 'chip', onClick: () => { ui.mark = pre + x.name; ui.seg = 'entries'; ctx.render(); } }, `${pre}${x.name}`, h('small', {}, ` ${x.n}`))))) : null;
-  return [row('Tags', c.tags, '#'), row('People', c.people, '@'), row('Places', c.places, '+'),
-    !c.tags.length && !c.people.length && !c.places.length ? h('div', { class: 'card empty small' }, 'Write #work, @Sara or +Riyadh anywhere in an entry and they collect here, so you can find every page about them.') : null];
+  const facts = P.factsList(S()), who = [...c.people.map(x => ({ ...x, f: facts.filter(z => P.nk(z.name) === P.nk(x.name)).length })), ...[...new Map(facts.map(z => [P.nk(z.name), z.name]))].filter(([k]) => !c.people.some(x => P.nk(x.name) === k)).map(([k, name]) => ({ name, n: 0, f: facts.filter(z => P.nk(z.name) === k).length }))];
+  const row = (title, l, pre) => l.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, title), pre === '@' ? h('div', { class: 'tiny dim', style: { margin: '-2px 0 8px' } }, 'Tap a name for what you know about them and every page they are on.') : null, h('div', { class: 'chips' }, l.slice(0, 80).map(x => h('button', { class: 'chip', onClick: () => { if (pre === '@') return personSheet(x.name); ui.f = pre === '#' ? { tag: x.name } : { place: x.name }; ui.q = ''; ui.seg = 'entries'; ctx.render(); } }, `${pre}${x.name}`, h('small', {}, x.n ? ` ${x.n}` : '', x.f ? ` · ${plural(x.f, 'fact')}` : ''))))) : null;
+  return [row('People', who, '@'), row('Tags', c.tags, '#'), row('Places', c.places, '+'),
+    !c.tags.length && !who.length && !c.places.length ? h('div', { class: 'card empty small' }, 'Write #work, @Sara or +Riyadh anywhere in an entry and they collect here, so you can find every page about them.') : null];
+}
+
+// ───────────────────────────────────────── one person: what you kept about them, and every page they are on
+export function personSheet(name) {
+  if (!ctx.journalOpen()) { ctx.go('journal'); return; }
+  const s = S(), facts = P.factsOf(s, name), k = P.nk(name), pages = J.entriesList(s).filter(e => e.people.some(p => P.nk(p) === k)), again = () => { close(); personSheet(name); };
+  const add = h('input', { type: 'text', placeholder: `Something to remember about ${name.split(' ')[0]}`, 'aria-label': 'A new fact', maxlength: 300 });
+  const save = () => { if (!add.value.trim()) return; if (P.hasFact(S(), name, add.value)) return toast('You have that one already'); up(x => P.saveFact(x, { name, text: add.value, key: W.keyFor(name) })); again(); };
+  add.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  const factRow = (f) => { const inp = h('input', { type: 'text', value: f.text, maxlength: 300, 'aria-label': 'Change this fact' }); let gone = false; const keepIt = () => { if (gone) return; const v = inp.value.trim(); if (v && v !== f.text) { up(x => P.saveFact(x, { ...f, text: v })); toast('Changed', 'ok'); } }; inp.addEventListener('change', keepIt);
+    return h('div', { class: 'fact-row' }, inp, h('span', { class: 'tiny dim' }, fmtDate(fromKey(f.date))), h('button', { type: 'button', class: 'btn sm ghost', 'aria-label': `Remove: ${f.text}`, onClick: () => { gone = true; const before = S(); up(x => P.deleteFact(x, f.id)); again(); undoToast('Removed', before); } }, '✕')); };
+  const others = J.markCloud(s).people.map(x => x.name).filter(n => P.nk(n) !== k), to = h('input', { type: 'text', list: 'merge-names', placeholder: 'The other name', 'aria-label': 'Merge into' });
+  const { close } = ctx.sheet([h('h2', {}, name), h('div', { class: 'small muted' }, `${plural(pages.length, 'page')} · ${plural(facts.length, 'fact')}. Facts go to Sudachi, and Opus shows them when they are on with you. Your pages never do.`),
+    h('div', { class: 'fact-list' }, facts.map(factRow)), h('div', { class: 'row' }, add, h('button', { type: 'button', class: 'btn sm', onClick: save }, 'Keep')),
+    pages.length ? h('div', { class: 'mlist', style: { marginTop: '12px' } }, pages.slice(0, 30).map(e => entryRow(e))) : null,
+    h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'Same person, written two ways?'), h('p', { class: 'small muted' }, `Everything under “${name}” moves to the other name, in your pages too.`), h('div', { class: 'row' }, to, h('datalist', { id: 'merge-names' }, others.map(n => h('option', { value: n }))), confirmBtn('Merge', () => { if (!P.handle(to.value) || P.nk(to.value) === k) return toast('Type the other name', 'err'); const before = S(); up(x => P.mergeName(x, name, to.value)); close(); undoToast('Merged', before); }, 'btn sm')))]);
 }
 
 // ───────────────────────────────────────── reading an entry
@@ -122,11 +182,11 @@ export function readSheet(id) {
   const m = J.methodOf(e.method), body = h('div', { class: 'read serif' });
   if (e.text) body.innerHTML = N.renderMarkdown(e.text, { resolve: (t) => !!N.noteByTitle(S(), t) });
   for (const f of m.fields) { if (f.k === 'text') continue; const v = e.answers?.[f.k]; if (!(Array.isArray(v) ? v.length : v)) continue; body.append(h('h4', {}, f.label), Array.isArray(v) ? h('ul', {}, v.map(x => h('li', {}, x))) : h('p', {}, v)); }
-  body.addEventListener('click', (ev) => { const a = ev.target.closest('a.wl'); if (a) { ev.preventDefault(); close(); ctx.openNoteByTitle(a.dataset.note); } });
+  body.addEventListener('click', (ev) => { const w = ev.target.closest('.who'); if (w) { close(); personSheet(w.dataset.who); return; } const a = ev.target.closest('a.wl'); if (a) { ev.preventDefault(); close(); ctx.openNoteByTitle(a.dataset.note); } });
   const aims = (e.aimIds || []).map(aimTitle).filter(Boolean);
-  const { close } = ctx.sheet([h('h2', {}, `${face(e.mood)} ${m.name}`), h('div', { class: 'small muted' }, [longDate(e.date), e.mood ? `mood ${J.MOOD_WORDS[e.mood - 1].toLowerCase()}` : '', e.energy ? `energy ${J.ENERGY_WORDS[e.energy - 1].toLowerCase()}` : '', e.rating ? `rated ${e.rating}/5` : ''].filter(Boolean).join(' · ')),
+  const { close } = ctx.sheet([h('h2', {}, `${face(e.mood)} ${m.name}`), h('div', { class: 'small muted' }, [longDate(e.date), e.mood ? `mood ${J.MOOD_WORDS[e.mood - 1].toLowerCase()}` : '', e.energy ? `energy ${J.ENERGY_WORDS[e.energy - 1].toLowerCase()}` : '', e.rating ? `rated ${e.rating}/5` : ''].filter(Boolean).join(' · ')), W.shiftLine(e.shift),
     e.scores ? h('div', { class: 'center' }, radar(M.AREAS.map(x => ({ id: x.id, label: x.name, color: x.color })), M.AREAS.map(x => (e.scores[x.id] || 0) / 10), { size: 220 })) : null, body,
-    (e.tags.length || e.people.length || e.places.length || aims.length) ? h('div', { class: 'chips', style: { marginTop: '10px' } }, [...e.tags.map(t => h('span', { class: 'chip' }, `#${t}`)), ...e.people.map(p => h('span', { class: 'chip' }, `@${p}`)), ...e.places.map(p => h('span', { class: 'chip' }, `+${p}`)), ...aims.map(a => h('span', { class: 'chip goal' }, `◆ ${a}`))]) : null,
+    (e.tags.length || e.people.length || e.places.length || aims.length) ? h('div', { class: 'chips', style: { marginTop: '10px' } }, [...e.tags.map(t => h('span', { class: 'chip' }, `#${t}`)), ...e.people.map(p => h('button', { type: 'button', class: 'chip', onClick: () => { close(); personSheet(p); } }, `@${p}`)), ...e.places.map(p => h('span', { class: 'chip' }, `+${p}`)), ...aims.map(a => h('span', { class: 'chip goal' }, `◆ ${a}`))]) : null,
     h('div', { class: 'row wrap sh-foot' }, confirmBtn('Delete', () => { const before = S(); up(st => J.deleteEntry(st, id)); close(); undoToast('Entry deleted', before); }), h('span', { class: 'grow' }), h('button', { class: 'btn primary', onClick: () => { close(); writeSheet(e.method, { entry: e }); } }, 'Edit'))]);
 }
 
@@ -152,22 +212,22 @@ export function writeSheet(methodId, opts = {}) {
   const found = !opts.entry && !opts.fresh && m.id !== 'journal' ? J.findEntry(s, m.id, date0, aim0) : null;
   if (m.wheel) return wheelSheet(opts.entry || found);
   const e = opts.entry || found || {}, date = e.date || date0;
-  const answers = JSON.parse(JSON.stringify(e.answers || {})), f = { mood: e.mood || 0, energy: e.energy || 0, rating: e.rating || 0, aimId: aim0, push: {}, date };
-  const draft = !e.id && m.id === 'journal' ? pendingDraft() : null;
-  const kids = [h('h2', {}, m.name), h('div', { class: 'small muted' }, `${m.blurb} · `, h('b', {}, longDate(date)))];
+  const answers = JSON.parse(JSON.stringify(e.answers || {})), facts = [], card = W.shiftNote(date) || e.shift || null, f = { mood: e.mood || opts.mood || 0, energy: e.energy || 0, rating: e.rating || 0, aimId: aim0, push: {}, date };
+  const draft = !e.id && !opts.src && m.id === 'journal' ? pendingDraft() : null;
+  const kids = [h('h2', {}, m.name), h('div', { class: 'small muted' }, `${m.blurb} · `, h('b', {}, longDate(date))), card ? W.shiftLine(card) : null];
   if (opts.prompt && !e.id) kids.push(h('p', { class: 'prompt' }, opts.prompt));
   if (e.id) kids.push(h('div', { class: 'banner soft' }, h('span', { class: 'grow' }, `Editing ${date === keyOf(n) ? 'today’s' : 'this'} entry`), m.id !== 'journal' ? h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { close(); writeSheet(m.id, { aimId: f.aimId, fresh: true, date }); } }, 'New entry') : null));
   if (m.stats) { const ws = M.weekStartOf(n), hw = M.habitWindow(s, ws, n, ctx.apps()), st = J.writingStats(s, n); kids.push(h('div', { class: 'kv weekstats' }, h('span', {}, `${M.tasksDoneSince(s, ws.getTime())} tasks done`), h('span', {}, `habits ${hw.rate == null ? '–' : Math.round(hw.rate * 100) + '%'}`), h('span', {}, `${st.week} days written`), J.weekMood(s, n) != null ? h('span', {}, `mood ${J.weekMood(s, n)}/5`) : null)); }
-  if (m.mood) kids.push(h('div', { class: 'grid2 me-row' }, field('Mood', pick(J.MOODS.map((x, i) => [i + 1, x, null, J.MOOD_WORDS[i]]), f.mood, v => { f.mood = +v === f.mood ? 0 : +v; }, 'emoji')), field('Energy', pick([1, 2, 3, 4, 5].map((x, i) => [x, '⚡'.repeat(x), null, J.ENERGY_WORDS[i]]), f.energy, v => { f.energy = +v; }, 'energy'))));
+  if (m.mood) kids.push(h('div', { class: 'grid2 me-row' }, field('Mood', pick(J.MOODS.map((x, i) => [i + 1, x, null, J.MOOD_WORDS[i]]), f.mood, v => { f.mood = +v === f.mood ? 0 : +v; }, 'emoji')), field('Energy', pick([1, 2, 3, 4, 5].map((x, i) => [x, h('span', { class: 'bolts' }, '⚡'.repeat(x)), null, J.ENERGY_WORDS[i]]), f.energy, v => { f.energy = +v; }, 'energy'))));
   const inputs = {}, voice = cfg().voice;
   for (const fd of m.fields) {
     if (fd.type === 'lines') { const cur = answers[fd.k] || []; inputs[fd.k] = Array.from({ length: fd.n }, (_, i) => h('input', { type: 'text', value: cur[i] || '', placeholder: `${i + 1}.`, maxlength: 200, 'aria-label': `${fd.label} ${i + 1}` })); kids.push(field(fd.label, ...inputs[fd.k]), fd.toTasks && !e.id ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onChange: (ev) => { f.push[fd.k] = ev.target.checked; } }), ' Turn these into tasks') : null); if (fd.toTasks) f.push[fd.k] = true; }
     else {
-      const long = fd.type === 'long', val = fd.k === 'text' ? (e.text ?? answers.text ?? '') : (answers[fd.k] || '');
-      const ta = h('textarea', { rows: long ? 12 : 3, class: long ? `write ${cfg().serif ? 'serif' : ''}` : '', placeholder: long ? 'Write whatever is on your mind… #tag @person +place' : '', 'aria-label': fd.label || 'Entry' }, val);
+      const long = fd.type === 'long', val = fd.k === 'text' ? [e.text ?? answers.text ?? opts.text ?? '', opts.add].filter(Boolean).join('\n\n') : (answers[fd.k] || '');
+      const ta = h('textarea', { rows: long ? 12 : 3, class: long ? `write ${cfg().serif ? 'serif' : ''}` : '', placeholder: long ? (card ? 'How was the shift? @someone (a small thing about them)' : 'Write whatever is on your mind… #tag @person +place') : '', 'aria-label': fd.label || 'Entry' }, val);
       if (long && draft && !val) kids.push(h('div', { class: 'banner soft' }, h('span', { class: 'grow small' }, `A page you did not save (${fmtDate(new Date(draft.at))}): “${draft.text.slice(0, 50)}…”`), h('button', { type: 'button', class: 'btn sm', onClick: (ev) => { ta.value = draft.text; ev.currentTarget.parentElement.remove(); ta.dispatchEvent(new Event('input', { bubbles: true })); } }, 'Bring it back'), h('button', { type: 'button', class: 'btn sm ghost', onClick: (ev) => { saveDraft(null); ev.currentTarget.parentElement.remove(); } }, 'Drop')));
-      if (long && !e.id) ta.addEventListener('input', () => saveDraft({ text: ta.value, date }));
-      inputs[fd.k] = ta; kids.push(field(fd.label, ta, h('div', { class: 'row write-tools' }, micButton(ta, voice), long ? h('span', { class: 'tiny dim grow' }, '#tag · @person · +place · [[a note]]') : null)));
+      if (long && !e.id) ta.addEventListener('input', () => (opts.src ? W.setArrived(opts.src, { date, text: ta.value, mood: f.mood, touched: true }) : saveDraft({ text: ta.value, date })));
+      inputs[fd.k] = ta; kids.push(field(fd.label, ta, long ? W.whoBar(ta, card, facts) : null, h('div', { class: 'row write-tools' }, micButton(ta, voice), long ? h('span', { class: 'tiny dim grow' }, '#tag · @person (a fact) · +place · [[a note]]') : null)));
     }
   }
   if (m.rating) kids.push(field('Rate it 1–5', pick([1, 2, 3, 4, 5].map(x => [x, String(x)]), f.rating, v => { f.rating = +v; })));
@@ -178,17 +238,18 @@ export function writeSheet(methodId, opts = {}) {
     if (!text && !Object.values(out).flat().some(Boolean) && !f.mood) return toast('Write something first');
     const before = S();
     up(st => {
-      let x = J.saveEntry(st, { ...(e.id ? { id: e.id } : {}), method: m.id, date: f.date, text, answers: out, mood: f.mood, energy: f.energy, rating: f.rating, aimIds: f.aimId ? [f.aimId] : [] });
+      let x = J.saveEntry(st, { ...(e.id ? { id: e.id } : {}), method: m.id, date: f.date, text, answers: out, mood: f.mood, energy: f.energy, rating: f.rating, aimIds: f.aimId ? [f.aimId] : [], shift: W.shiftNote(f.date) || (f.date === e.date ? e.shift : null) || null, ...(opts.src ? { src: opts.src } : {}) });
+      for (const x1 of facts) x = P.saveFact(x, { name: x1.name, text: x1.text, date: f.date, key: W.keyFor(x1.name) });
       for (const fd of m.fields) if (fd.toTasks && f.push[fd.k] && !e.id) for (const t of out[fd.k]) x = M.addTask(x, { title: t, due: keyOf(m.id === 'weekly' ? addDays(M.weekStartOf(n), 7) : addDays(n, 1)), aimId: f.aimId, src: `journal:${m.id}` });
       return x;
     });
-    saveDraft(null); close(); ctx.cheer(null);
+    if (opts.src) W.setArrived(opts.src, null); else if (!e.id) saveDraft(null); close(); ctx.cheer(null); ctx.render();
     const made = m.fields.filter(fd => fd.toTasks && f.push[fd.k] && !e.id).reduce((a, fd) => a + out[fd.k].length, 0);
     toast(e.id ? 'Saved' : made ? `Saved · ${plural(made, 'task')} for tomorrow` : 'Saved to your journal', 'ok', e.id ? {} : { action: { label: 'Undo', run: () => ctx.undoTo(before) } });
   };
   kids.push(h('div', { class: 'row wrap sh-foot' }, e.id ? confirmBtn('Delete', () => { const before = S(); up(st => J.deleteEntry(st, e.id)); close(); undoToast('Entry deleted', before); }) : null, h('span', { class: 'grow' }), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onClick: save }, 'Save')));
   const { close, box } = ctx.sheet(kids);
-  box.classList.add('writing');
+  box.classList.add('writing'); if (opts.add) toast('The new words from your shift note are at the end');
   box.addEventListener('keydown', (ev) => { if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') { ev.preventDefault(); save(); } });
 }
 function wheelSheet(entry) {
@@ -212,9 +273,10 @@ export function breatheSheet() {
 // ───────────────────────────────────────── export
 function exportSheet() {
   const from = h('input', { type: 'date', 'aria-label': 'From' }), to = h('input', { type: 'date', 'aria-label': 'To' });
-  const range = () => ({ from: from.value || '', to: to.value || '' });
+  const nn = notes(), withNotes = h('input', { type: 'checkbox', checked: nn.length ? true : null });
+  const range = () => ({ from: from.value || '', to: to.value || '', notes: withNotes.checked ? nn : [] });
   const { close } = ctx.sheet([h('h2', {}, 'Export the journal'), h('p', { class: 'small muted' }, 'Leave the dates empty for everything. The file is made here on your device; nothing is sent anywhere.'),
-    h('div', { class: 'grid2' }, field('From', from), field('To', to)),
+    h('div', { class: 'grid2' }, field('From', from), field('To', to)), nn.length ? h('label', { class: 'check' }, withNotes, ` With the ${plural(nn.length, 'note')} from your other apps`) : null,
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: () => { download(`citrus-journal-${keyOf(now())}.md`, J.toMarkdown(S(), range())); close(); toast('Markdown file saved', 'ok'); } }, '⬇ Markdown'),
       h('button', { class: 'btn primary', onClick: () => { printPages(J.toMarkdown(S(), range()), 'Journal'); close(); } }, '🖨 PDF / print'))]);
 }
