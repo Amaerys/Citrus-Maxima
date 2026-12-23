@@ -444,3 +444,6 @@ details.adv > summary {cursor: pointer; color: var(--muted); font-weight: 600; p
 /* 3.7: one row on top on a phone, no card round a search box */
 .jr-bar { margin: 0 0 14px; } .mind .pg-head .small:empty { display: none; } .mind .pg-head:has(> .small:empty:only-child) { margin: 0; }
 @media (max-width: 520px) { .mind-top { flex-wrap: nowrap; } .mind-top .seg button { padding-inline: 11px; } .mind-find, .mind-top .mind-w { display: none; } }
+/* mood and energy: five steps in one line, from low to high */
+.me-row { display: grid; grid-template-columns: 1fr; gap: 0 12px; } @media (min-width: 760px) { .me-row { grid-template-columns: 1fr 1fr; } }
+.me-row .seg { display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 18px; } .me-row .seg button { padding: 6px 0; min-width: 0; display: grid; place-items: center; } .me-w { font-weight: 600; color: var(--muted); margin-left: 6px; }

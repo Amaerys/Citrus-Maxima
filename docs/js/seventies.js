@@ -107,6 +107,7 @@ export const PRINT = {
   warn: 'O:M20.5 6C22 3.3 26 3.3 27.5 6L45 37C46.5 40 44.5 43 41.5 43H6.5C3.5 43 1.5 40 3 37Z|N:M24 15H24Q26.3 15 26.3 17.3V26.7Q26.3 29 24 29H24Q21.7 29 21.7 26.7V17.3Q21.7 15 24 15ZM21.1 35A2.9 2.9 0 1 0 26.9 35A2.9 2.9 0 1 0 21.1 35Z',
   stop: 'P:M15 3L33 3L45 15L45 33L33 45L15 45L3 33L3 15Z|W:M14 20H34Q36 20 36 22V26Q36 28 34 28H14Q12 28 12 26V22Q12 20 14 20Z',
   cross: 'P8:M11 11L37 37M37 11L11 37',
+  plus: 'D8:M24 7V41M7 24H41',
   check: 'G:M3 24A21 21 0 1 0 45 24A21 21 0 1 0 3 24Z|W4.6:M14 25L21 32L34.5 17',
   done: 'G:M13 5H35Q43 5 43 13V35Q43 43 35 43H13Q5 43 5 35V13Q5 5 13 5Z|W4.6:M14 25L21 32L34.5 17',
   todo: 'S:M13 5H35Q43 5 43 13V35Q43 43 35 43H13Q5 43 5 35V13Q5 5 13 5Z|W:M14 10H34Q38 10 38 14V34Q38 38 34 38H14Q10 38 10 34V14Q10 10 14 10Z',
@@ -529,7 +530,9 @@ energy-5 🌅
 energy-3 🌇`;
 const FOR = new Map(SIGNS.split('\n').flatMap((l) => { const [k, ...e] = l.split(' '); return e.map((x) => [x, k]); }));
 const bare = (e) => e.replace(/[\uFE0E\uFE0F]|[\u{1F3FB}-\u{1F3FF}]/gu, '');
+/** The names apps write in the files they share (Citrus contract, section 6), where the drawing has another key. */
+const NAMES = { add: 'plus', open: 'out', log: 'clipboard', edit: 'pen', plan: 'todo', date: 'calendar', bill: 'receipt', shop: 'cart', task: 'done', habit: 'repeat', call: 'phone', message: 'chat', trip: 'plane', shift: 'briefcase', night: 'moon', show: 'tv', lesson: 'graduate', read: 'book', listen: 'headphones', speak: 'mic', write: 'pen', food: 'plate', cook: 'chef', chore: 'broom', supply: 'bottle', device: 'plug', repair: 'wrench', service: 'gear', gym: 'dumbbell', weight: 'scales', mood: 'mood-4', energy: 'energy-3', backup: 'save', settings: 'gear', warning: 'warn' };
 /** The key for an emoji, or '' when nothing stands for it (then show a plain dot, or leave the emoji if a person typed it in a text). */
 export const keyOf = (emoji) => { const b = bare(String(emoji || '').trim()); return FOR.get(b) || FOR.get([...b][0] || '') || ''; };
 /** The drawing for a saved emoji or a key; a plain dot when nothing fits. */
-export const signSvg = (x, opt) => printSvg(Object.hasOwn(PRINT, x) ? x : keyOf(x) || 'dot', opt);
+export const signSvg = (x, opt) => printSvg(Object.hasOwn(PRINT, x) ? x : Object.hasOwn(NAMES, x) ? NAMES[x] : keyOf(x) || 'dot', opt);

@@ -123,12 +123,14 @@ const FOOD = /\b(milk|eggs?|bread|rice|chicken|meat|beef|fish|tuna|salmon|shrimp
 export function items(t) { return String(t).split(/\s*(?:,|;|\n|&|\band\b|\+)\s*/i).map((x) => tidy(x)).filter(Boolean).slice(0, 40).map((x) => { const m = new RegExp(`^${NUM}\\s?(x|kg|g|l|ml|pcs?|packs?|bottles?|cans?|bags?|boxes|box)?\\s+(?:of )?(.+)$`, 'i').exec(x) || null, b = m ? null : /^(.+?)\s+x\s?(\d+)$/i.exec(x); return m ? { name: cap(m[3]), qty: n(m[1]), ...(m[2] && !/^x$/i.test(m[2]) ? { unit: m[2].toLowerCase() } : {}) } : b ? { name: cap(b[1]), qty: +b[2] } : { name: cap(x) }; }); }
 
 const PAST = /^(?:i |just )*(called|phoned|rang|texted|messaged|spoke|talked|met|saw|visited|ate|had|finished|completed|watched|read|played|listened|paid|spent|bought|cleaned|washed|vacuumed|mopped|did|took|went|weighed|trained|ran|changed|coffee|tea|lunch|dinner|breakfast|fuel|petrol|gym)\b/i;
+/** "dinner with Sam friday 8pm", "coffee with Sam friday": a meal or a drink with an hour, or with somebody and no price, is still to come. */
+const AHEAD = (t) => /^(coffee|tea|lunch|dinner|breakfast)\b/i.test(t) && (/\b(at \d|\d{1,2}(:\d\d)?\s?(am|pm)|\d{1,2}:\d\d)\b/i.test(t) || (/\bwith\b/i.test(t) && !/\d/.test(t)));
 /** One part → an item, always (the last resort is a note, said with little confidence). */
 export function one(raw, ctx = {}) {
   const now = ctx.now || new Date(), src = tidy(raw); if (!src) return null;
   const hush = /^(note|idea|journal|diary|shift|shift note)\s*[:–-]/i.test(src) || /=|->|→/.test(src);   // your own words stay whole
   const felt = /^(today|yesterday|last night)\s+(was|is|felt|has been)\b/i.exec(src);   // "today was calm": the day is part of the sentence
-  const w = hush || felt ? { text: src, date: felt && !/^today/i.test(src) ? keyOf(addDays(now, -1)) : '', time: '', end: '' } : when(src, now, PAST.test(src)), c = { ...ctx, now, ...w }, t = w.text || src;
+  const w = hush || felt ? { text: src, date: felt && !/^today/i.test(src) ? keyOf(addDays(now, -1)) : '', time: '', end: '' } : when(src, now, PAST.test(src) && !AHEAD(src)), c = { ...ctx, now, ...w }, t = w.text || src;
   let hit = null; for (const f of RULES) { hit = f(t, c); if (hit) break; }
   hit ||= it('citrus', 'note', { text: src }, { sure: 0.3 });
   const { ahead, ...h } = hit; return finish({ ...h, raw: src }, w, now);

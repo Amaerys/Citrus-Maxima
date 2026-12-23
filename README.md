@@ -25,6 +25,9 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.7.2 (23/12/2026)
+- Mood and energy: five steps in one line on a phone, the word beside the title, a second press takes a mood back. "Dinner with Sam friday 8pm" is the coming Friday.
+
 ## 3.7.1 (23/12/2026)
 - The one Google sign-in for all the Citrus apps (`quiet.js`, the same file in every app; the service is in the Yuzu repo, `worker/suite.ts`): the page goes to Google and comes back, the key renews by itself, signing out counts for every app. Without the service it works for an hour at a time. `test/signin.mjs` runs the app at its own address with an imitated Google and service.
 
