@@ -5,7 +5,7 @@ const ROTA = [['UPV', /^(upper village|upv)\b/i, 'village'], ['LPV', /^(lower vi
 const PICTURE = [['fort', /\b(al\s*-?\s*)?(hess?n|hiss?n|husn|fort|castle)\b/i], ['globe', /\bworld\b/i], ['city', /\bcity\b/i], ['paw', /\bzoo\b/i], ['snow', /\bwinter\b/i], ['grove', /\b(groo?ves?|park|garden)\b/i], ['cup', /\b(terrace|caf[eé])\b/i]];
 export const isOvertime = (d) => d?.overtime === true || /^overtime\b/i.test(d?.label || '');
 const rota = (d) => ROTA.find(([id, re]) => id === d?.place || re.test(d?.site || '') || re.test(d?.place || ''));
-/** A place's name as Opus's tiles write it: "Alhessn" → "Hessn". */
+/** A place's name as Opus's tiles write it: "Alhisn" → "Hisn". */
 export function shortName(place) {
   const t = String(place || '').trim(), s = t.replace(/^(blvd|boulevard)\s+/i, '').replace(/^al[-\s]?(?=(hess?n|hiss?n|husn)\b)/i, ''); return s ? s[0].toUpperCase() + s.slice(1) : t;
 }
