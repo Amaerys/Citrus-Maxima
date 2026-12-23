@@ -35,8 +35,8 @@ function topbar() {
     h('div', { class: 'brand', html: pomelo({ cut: 'var(--bg)' }) + '<span class="brand-t">Citrus Maxima</span>' }),
     h('span', { class: `sync ${syncing ? 'busy' : signed ? 'on' : ''}`, title: syncing ? 'Syncing' : signed ? 'Signed in' : 'Not signed in' }),
     h('span', { class: 'grow' }),
-    smallReconnect() ? h('button', { class: 'btn sm ghost', type: 'button', onClick: reconnect }, 'Reconnect') : null,
-    h('button', { class: 'btn ghost icon', type: 'button', 'aria-label': 'Sync now', title: 'Sync (r)', onClick: () => manualSync() }, h('span', { html: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>' })));
+    signed || G.quietBusy() ? h('button', { class: 'btn ghost icon', type: 'button', 'aria-label': 'Sync now', title: 'Sync (r)', onClick: () => manualSync() }, h('span', { html: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>' }))
+      : h('button', { class: 'btn sm primary top-in', type: 'button', onClick: reconnect }, G.wasSignedIn() ? 'Reconnect' : 'Sign in'));
   return bar;
 }
 function tabs() {
@@ -46,10 +46,10 @@ function tabs() {
 }
 /** Signed in before and synced within a day: a small Reconnect in the top bar is enough. The banner is for "not for a day" and "never". */
 const smallReconnect = () => G.wasSignedIn() && !G.isSignedIn() && !G.quietBusy() && !rt.syncing && navigator.onLine !== false && Date.now() - rt.lastSync < 864e5;
-const reconnect = () => G.signIn().then(() => manualSync()).catch((e) => { toast(e.message); if (/closed|popup/i.test(e.message)) G.signInRedirect(); });
+const reconnect = () => { if (navigator.onLine === false) { toast('You are offline'); return; } G.signIn().then((ok) => { if (ok) manualSync().then(() => G.learnHint()); }).catch((e) => { toast(e.message); if (/closed|popup/i.test(e.message)) G.signInRedirect(); }); };
 function banner() {
-  if (G.isSignedIn() || G.quietBusy() || smallReconnect()) return null;
-  return h('div', { class: 'banner' }, h('span', { class: 'grow' }, G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in with Google to bring in your apps, shifts and plan.'),
+  if (G.isSignedIn() || G.quietBusy() || (smallReconnect() && !G.problem)) return null;
+  return h('div', { class: 'banner', role: G.problem ? 'alert' : null }, h('span', { class: 'grow' }, G.problem ? G.problem : G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in with Google to bring in your apps, shifts and plan.'),
     h('button', { class: 'btn sm primary', type: 'button', onClick: reconnect }, G.wasSignedIn() ? 'Reconnect' : 'Sign in'));
 }
 function body() {
@@ -81,7 +81,7 @@ export function render() {
   } finally { painting = false; }
 }
 export function go(tab) { if (!TABS.some(([id]) => id === tab)) return; view.tab = tab; try { localStorage.setItem('citrus.tab', tab); } catch {} render(); scrollTo(0, 0); }
-async function manualSync() { if (!G.isSignedIn()) { if (G.wasSignedIn() && navigator.onLine !== false) reconnect(); else toast(G.wasSignedIn() ? 'You are offline' : 'Sign in under Settings first'); return; } const r = await syncAll({ manual: true }).catch((e) => ({ error: e })); if (r?.error) toast(r.error.message); else if (r?.skipped) toast('Already syncing'); else toast(r?.problems?.length ? `Synced · ${r.problems.length} problem(s), see Settings` : 'Up to date'); }
+async function manualSync() { if (!G.isSignedIn()) { reconnect(); return; } const r = await syncAll({ manual: true }).catch((e) => ({ error: e })); if (r?.error) toast(r.error.message); else if (r?.skipped) toast('Already syncing'); else toast(r?.problems?.length ? `Synced · ${r.problems.length} problem(s), see Settings` : 'Up to date'); }
 
 // deep links: ?do=plan|apps|today|settings, ?from=<app> ("Back from Opus"), #plan etc.
 function incoming() {
@@ -128,7 +128,7 @@ export function boot() {
   try { const t = localStorage.getItem('citrus.tab'); if (TABS.some(([id]) => id === t)) view.tab = t; } catch {}
   MIND.initMind({ render, go });
   incoming();
-  subscribe(render); G.onAuth(render);
+  subscribe(render); let had = G.isSignedIn(); G.onAuth(() => { render(); const has = G.isSignedIn(); if (has && !had && !rt.syncing) setTimeout(() => syncAll({}).catch(() => {}), 50); had = has; });
   let lastW = wide(); addEventListener('resize', () => { if (wide() !== lastW) { lastW = wide(); render(); } });
   render();
   const first = () => syncAll({ manual: true }).then(() => G.learnHint()).catch((e) => toast(e.message));

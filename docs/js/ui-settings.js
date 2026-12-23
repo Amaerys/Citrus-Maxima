@@ -16,6 +16,7 @@ export function applyUi() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', u.ui === 'paper' ? '#f6f4ef' : u.ui === 'arcade' ? '#12141f' : '#121420');
 }
 let cals = null;
+const enter = (o) => G.signIn(o).then((ok) => { if (ok) return syncAll({ manual: true }).then(() => G.learnHint()); }).catch((e) => toast(e.message));
 export function renderSettings(rerender) {
   const s = rt.s, set = (k, v) => update((x) => ST.withSetting(x, k, v)), u = getUi();
   const signed = G.isSignedIn();
@@ -27,8 +28,12 @@ export function renderSettings(rerender) {
   const org = rt.organiseReport;
   return [
     card({}, title('Google'), h('p', { class: 'small' }, signed ? `Signed in · syncs every few minutes${rt.lastSync ? ` · last ${ago(Date.now() - rt.lastSync)}` : ''}` : G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in once: Citrus reads your apps from Drive and plans on your calendar.'),
-      h('div', { class: 'row wrap acts' }, signed ? btn('Sync now', () => syncAll({ manual: true }).then((r) => toast(r?.problems?.length ? `Synced with ${r.problems.length} problem(s)` : 'Synced')), 'primary') : btn('Sign in with Google', () => G.signIn().then(() => syncAll({ manual: true })).catch((e) => toast(e.message)), 'primary'),
-        !signed ? btn('Sign in (full page)', () => G.signInRedirect(), 'ghost') : btn('Sign out', () => { G.signOut(); rerender(); }, 'ghost')),
+      G.problem && !signed ? h('p', { class: 'small warn', role: 'alert' }, G.problem) : null,
+      h('div', { class: 'row wrap acts' }, signed ? btn('Sync now', () => syncAll({ manual: true }).then((r) => toast(r?.problems?.length ? `Synced with ${r.problems.length} problem(s)` : 'Synced')), 'primary') : btn('Sign in with Google', () => enter(), 'primary'),
+        signed ? btn('Sign out', () => { G.signOut(); rerender(); }, 'ghost') : null),
+      signed ? null : h('details', { class: 'other-way' }, h('summary', { class: 'small' }, 'It doesn’t work'),
+        h('div', { class: 'row wrap acts' }, btn('Pick another Google account', () => enter({ account: true }), 'sm'), G.standalone() ? btn('Try a small window instead', () => enter({ redirect: false }), 'sm') : btn('Use the whole page instead', () => enter({ redirect: true }), 'sm')),
+        h('p', { class: 'tiny dim' }, 'Your data stays on this device either way.')),
       rt.problems?.length ? h('ul', { class: 'tiny warn' }, ...rt.problems.slice(0, 6).map((p) => h('li', {}, p))) : null),
     card({}, title('Look on this device'),
       field('Interface', seg([['rainbow', 'Rainbow'], ['paper', 'Paper'], ['arcade', 'Arcade']], u.ui, (v) => { setUi({ ui: v }); rerender(); }, 'Interface')),

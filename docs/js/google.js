@@ -45,37 +45,55 @@ function loadGis() {
   return gisLoading;
 }
 export const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const SCREEN = 'citrus.oauth.screen';   // which screen Google should show next time: 'consent' after an unticked box, 'select_account' when it could not tell whose Google it is
+const need = (v) => { try { if (v === undefined) return localStorage.getItem(SCREEN) || ''; v ? localStorage.setItem(SCREEN, v) : localStorage.removeItem(SCREEN); } catch {} return ''; };
+/** What a tap may ask of Google. Never "none": without a prompt Google comes straight back when it can, and shows its page when it has to. */
+const promptFor = (account) => (account ? 'select_account' : need() || (wasSignedIn() ? '' : 'consent'));
+/** What went wrong at the last try, in plain words, until the next one. The screens show it beside the button. */
+export let problem = '';
+const fail = (msg) => { problem = msg; emit(); };
+const missing = (scope) => scope && SCOPES.split(' ').some((x) => !String(scope).split(' ').includes(x));
+const BOXES = 'Google left something out: tick both boxes, Drive and Calendar, on its page. Press Sign in to see them again.';
+/** Take a key from Google. → true, or false with `problem` set when a permission is missing. */
+function take(r) { if (missing(r.scope)) { need('consent'); fail(BOXES); return false; } need(''); problem = ''; saveToken({ access_token: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 }); return true; }
 /** Sign in from a tap. Installed apps (and anyone who picked it) go to Google and back; elsewhere a popup. */
-export async function signIn({ redirect = standalone() } = {}) {
-  if (redirect) return signInRedirect();
+export async function signIn({ redirect = standalone(), account = false } = {}) {
+  problem = '';
+  if (redirect) return signInRedirect({ account });
   await loadGis();
   return new Promise((resolve, reject) => {
-    let done = false;
+    let done = false; const no = (msg) => { fail(msg); reject(new GoogleError(msg)); };
     tokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT_ID, scope: SCOPES, prompt: wasSignedIn() ? '' : 'consent',
-      callback: (r) => { done = true; if (r?.access_token) { saveToken({ access_token: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 }); resolve(true); } else reject(new GoogleError(r?.error_description || 'Sign-in was cancelled')); },
+      client_id: CLIENT_ID, scope: SCOPES, prompt: promptFor(account), ...(hint() && !account ? { login_hint: hint() } : {}),
+      callback: (r) => { done = true; if (r?.access_token) { if (take(r)) resolve(true); else reject(new GoogleError(problem)); } else no(r?.error === 'access_denied' ? 'You closed Google’s page before it finished.' : r?.error_description || 'Google did not let Citrus in.'); },
       // phones report the popup closed before the token arrives: wait a little before calling it cancelled
-      error_callback: (e) => { setTimeout(() => { if (!done) reject(new GoogleError(e?.type === 'popup_closed' ? 'Sign-in window closed' : e?.message || 'Sign-in failed')); }, 8000); },
+      error_callback: (e) => { setTimeout(() => { if (!done) no(e?.type === 'popup_closed' ? 'Sign-in window closed' : e?.message || 'Sign-in failed'); }, 8000); },
     });
     tokenClient.requestAccessToken();
   });
 }
-export function signInRedirect() {
-  const state = Math.random().toString(36).slice(2);
-  try { sessionStorage.setItem('citrus.oauth', state); sessionStorage.setItem('citrus.oauth.back', location.search + location.hash); } catch {}
-  const p = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: location.origin + '/', response_type: 'token', scope: SCOPES, include_granted_scopes: 'true', state, prompt: wasSignedIn() ? 'none' : 'consent' });
-  location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${p}`);
+// The question is kept in localStorage for ten minutes: a phone may bring the answer back in another window than the one that asked.
+const ASKED = 'citrus.oauth', LIFE = 10 * 60000;
+const asked = () => { try { const a = JSON.parse(localStorage.getItem(ASKED) || 'null'); return a && Date.now() - a.at < LIFE ? a : null; } catch { return null; } };
+export function signInRedirect({ account = false, tries = 1, back = location.search + location.hash } = {}) {
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''), prompt = promptFor(account);
+  try { localStorage.setItem(ASKED, JSON.stringify({ state, back, tries, at: Date.now() })); } catch {}
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: location.origin + '/', response_type: 'token', scope: SCOPES, include_granted_scopes: 'true', state, ...(prompt ? { prompt } : {}), ...(hint() && !account ? { login_hint: hint() } : {}) }));
 }
-/** On load: a token coming back from the redirect sign-in. Returns true when one was taken. */
+/** On load: Google's answer to the full-page sign-in. A "no" that a screen can solve goes on to that screen once; any other is said. */
 export function takeRedirect() {
-  if (!/access_token=|error=/.test(location.hash)) return false;
-  const p = new URLSearchParams(location.hash.slice(1));
-  let want = ''; try { want = sessionStorage.getItem('citrus.oauth') || ''; } catch {}
-  let back = ''; try { back = sessionStorage.getItem('citrus.oauth.back') || ''; } catch {}
-  history.replaceState(null, '', location.pathname + (back.startsWith('?') || back.startsWith('#') ? back : ''));
-  if (p.get('access_token') && p.get('state') === want) { saveToken({ access_token: p.get('access_token'), exp: Date.now() + (+p.get('expires_in') || 3600) * 1000 }); return true; }
+  if (!/[#&](access_token|error)=/.test(location.hash)) return false;
+  const p = new URLSearchParams(location.hash.slice(1)), a = asked(); try { localStorage.removeItem(ASKED); } catch {}
+  history.replaceState(null, '', location.pathname + (/^[?#]/.test(a?.back || '') ? a.back : ''));
+  if (!a || p.get('state') !== a.state) { if (!isSignedIn()) fail('Google’s answer came too late. Press Sign in once more.'); return false; }
+  if (p.get('access_token')) return take({ access_token: p.get('access_token'), expires_in: p.get('expires_in'), scope: p.get('scope') });
+  const why = p.get('error') || '';
+  if (/_required$/.test(why) && a.tries < 2) { need(why === 'consent_required' ? 'consent' : 'select_account'); signInRedirect({ tries: 2, back: a.back }); return false; }
+  fail(why === 'access_denied' ? 'You closed Google’s page before it finished.' : `Google did not let Citrus in${why ? ` (${why.replace(/_/g, ' ')})` : ''}. Try “It doesn’t work” below the button.`);
   return false;
 }
+// signed in (or out) in another window of Citrus: this one follows
+globalThis.addEventListener?.('storage', (e) => { if (e.key !== TKEY) return; try { token = JSON.parse(e.newValue || 'null'); } catch { return; } if (isSignedIn()) problem = ''; emit(); });
 
 // ── fetch with a deadline, safe retries ──
 const SAFE = /^(GET|HEAD|PUT|DELETE|PATCH)$/;

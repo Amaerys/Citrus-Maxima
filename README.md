@@ -25,6 +25,9 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.4.3 (23/12/2026)
+- Signing in to Google from the installed app no longer comes back to the same button: a tap never asks Google to stay silent, a "no" that Google's own page can solve goes on to that page once, and anything else is said in plain words. The button at the top signs in. `test/signin.mjs`.
+
 ## 3.4.0 (23/12/2026)
 - **One backup of all your apps** (`js/backup.js`, `js/ui-backup.js`): Settings, one button, one dated file on Drive with the data of nine apps; once a week by itself. Look inside, restore Citrus here, or open the other app's own preview (`?do=restore&file=<Drive id>`). Nothing is replaced before you choose, and it says when the app holds something newer. Not in it: Dragonfruit, Yuzu (it has its own), photos and PDFs.
 - **Your year** (`js/year.js`, `js/ui-year.js`): Plan > Year, twelve rows from what the apps share: shifts, German, workouts, meals, people, journal. `status.json > extra.months` in the apps.

@@ -22,6 +22,7 @@ node test/mind.mjs                      # Mind's rules
 TZ=Asia/Riyadh node test/journal.mjs    # the journal, the notes of other apps, facts about people
 TZ=Asia/Riyadh node test/backup.mjs     # the one backup and the year page
 TZ=Asia/Riyadh node test/e2e.cjs        # the whole app against an imitated Google; needs Playwright (NODE_PATH to its folder)
+node test/signin.mjs                    # signing in, installed app and tab, with a Google that says no
 node test/late.mjs                      # opened while a new version is being put online
 TZ=Asia/Riyadh node test/family.mjs     # each app's restore from the one backup, in a browser; needs the other repos beside this one
 ```
@@ -47,6 +48,7 @@ Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` 
 ## 6. Known traps
 - **Two version numbers.** Raise only one and devices keep the old files, or reload in a loop.
 - **A new file that is not listed in `sw.js`** works online and breaks the app offline.
+- **Never `prompt=none` on a tap.** An installed app signs in on the whole page; a silent question that Google answers with "interaction_required" looks like a dead button (3.4.3). Silent questions belong in `quiet.js` only.
 - Everything read from Drive is outside input: `status.js`, `shifts.js` and `feed.js` clean and cut it. Do not use raw files in a screen.
 - **Merges must not depend on order.** Always change state through `ST.put`, `ST.remove`, `ST.withSetting`, which stamp `u`; an unstamped change loses against another device.
 - `render()` replaces the whole screen. It keeps the scroll, the cursor in the capture fields and opened folds (by their title); anything else held in the page is lost, so keep it in a variable.
