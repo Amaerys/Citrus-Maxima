@@ -1,9 +1,9 @@
 // Citrus 3 service worker — Cloudflare-safe (claude/cloudflare-move.md): Pages answers /index.html with a 308 to /, and a page
 // answered from a redirected response fails to open. So the shell is cached as `./` only, every cached response is stored as a
 // plain copy, and page loads are answered from the cached `./` when offline. Google APIs and fonts go straight to the network.
-const VERSION = '3.1.2';
+const VERSION = '3.2.0';
 const CACHE = `citrus-${VERSION}`;
-const JS = ['app', 'util', 'google', 'store', 'registry', 'status', 'shifts', 'planner', 'insights', 'reviews', 'inbox', 'planjson', 'calendar', 'organise', 'sync', 'logo', 'dial', 'ui', 'ui-today', 'ui-plan', 'ui-apps', 'ui-settings', 'notify', 'version', 'ui-mind', 'mind-sync',
+const JS = ['app', 'util', 'google', 'store', 'registry', 'status', 'shifts', 'planner', 'insights', 'reviews', 'inbox', 'planjson', 'calendar', 'organise', 'sync', 'logo', 'dial', 'ui', 'ui-today', 'ui-plan', 'ui-apps', 'ui-settings', 'notify', 'version', 'ui-mind', 'mind-sync', 'dates', 'germany',
   ...['mind', 'journal', 'notes', 'lock', 'roster', 'day', 'custom', 'viz', 'bits', 'migrate', 'store', 'store-alerts', 'util', 'journal-ui', 'notes-ui', 'tasks-ui', 'today-ui'].map((f) => `mind/${f}`)];
 const SHELL = ['./', './css/app.css', './css/mind.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', ...JS.map((f) => `./js/${f}.js`)];
 const plain = async (res) => (res.redirected ? new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers }) : res);

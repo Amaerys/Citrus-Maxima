@@ -49,9 +49,10 @@ export function svg(tag, attrs = {}, ...kids) {
   return el;
 }
 let toastTimer = 0;
-export function toast(msg, kind = '') {
+/** A short message; with `action` ({ label, run }) it stays longer and carries one button, e.g. Undo. */
+export function toast(msg, kind = '', action = null) {
   let t = document.getElementById('toast');
   if (!t) { t = h('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(t); }
-  t.textContent = msg; t.className = `show ${kind}`;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, 3200);
+  t.replaceChildren(h('span', {}, msg), ...(action ? [h('button', { type: 'button', class: 'toast-act', onClick: () => { t.className = ''; action.run(); } }, action.label)] : [])); t.className = `show ${kind}`;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, action ? 9000 : 3200);
 }

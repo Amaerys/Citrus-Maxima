@@ -1,7 +1,7 @@
 // The planner: suggests blocks for your goals and your apps' asks around shifts, sleep, calendar events and what is already
 // accepted. Nothing is saved until you accept (owner, 15/12/2026). Deterministic and pure.
 import { keyOf, addDays, fromKey, startOfDay } from './util.js';
-import { busy, dayOf, kindOf } from './shifts.js';
+import { busy, dayOf, kindOf, beyond } from './shifts.js';
 import { setting, live } from './store.js';
 
 export const weekStart = (d) => { const x = startOfDay(d); x.setDate(x.getDate() - x.getDay()); return x; };   // weeks run Sunday–Saturday
@@ -50,10 +50,10 @@ export function plan({ s, model, events = {}, asks = [], from, days, now = new D
     const taken = [...busy(model, k, set), ...(events[k] || []).map((e) => ({ start: e.start, end: e.end })), ...blocks.filter((b) => b.date === k)];
     const pastCut = k === keyOf(now) ? [{ start: 0, end: now.getHours() * 60 + now.getMinutes() + 15 }] : [];
     const free = freeIntervals([...taken, ...pastCut]);
-    const cap = kind === 'day' || kind === 'night' ? shiftDayMax : kind === 'postnight' ? 60 : kind === 'unknown' ? 150 : 240;   // calm days: at most 4h planned on a day off
+    const cap = kind === 'day' || kind === 'night' ? shiftDayMax : kind === 'postnight' ? 60 : kind === 'unknown' ? (beyond(model, k) ? 0 : 150) : 240;   // calm days: at most 4h planned on a day off
     const used = blocks.filter((b) => b.date === k).reduce((t, b) => t + (b.end - b.start), 0);
     state[k] = { kind, d, free, left: Math.max(0, cap - used) };
-    out.days[k] = { kind, label: kind === 'day' || kind === 'night' ? d.label || d.code || 'shift' : kind === 'postnight' ? 'after a night: rest first' : kind === 'leave' ? d.label || 'leave' : kind === 'off' ? 'day off' : 'no shift info', blocks: [], note: kind === 'day' || kind === 'night' ? `Shift day: at most ${shiftDayMax} min planned` : kind === 'postnight' ? 'Nothing before the afternoon' : '' };
+    out.days[k] = { kind, label: kind === 'day' || kind === 'night' ? d.label || d.code || 'shift' : kind === 'postnight' ? 'after a night: rest first' : kind === 'leave' ? d.label || 'leave' : kind === 'off' ? 'day off' : beyond(model, k) ? 'rota not loaded' : 'no shift info', blocks: [], note: kind === 'day' || kind === 'night' ? `Shift day: at most ${shiftDayMax} min planned` : kind === 'postnight' ? 'Nothing before the afternoon' : beyond(model, k) ? 'Send the new rota to Opus and this day fills in' : '' };
   }
   const add = (k, title, minutes, extra) => {
     const st = state[k]; if (!st || st.left < Math.min(minutes, 15)) return null;
@@ -84,7 +84,7 @@ export function plan({ s, model, events = {}, asks = [], from, days, now = new D
       for (let pass = 0; pass < 2 && need >= minB; pass++) {
         for (const k of ranked) {
           if (need < minB) break;
-          if (out.days[k].blocks.some((b) => b.goalId === g.id) && pass === 0) continue;
+          if (out.days[k].blocks.some((b) => b.goalId === g.id) && (pass === 0 || g.area === 'fitness')) continue;   // one training session a day
           const daysLeft = Math.max(1, ranked.length), per = Math.min(maxB, Math.max(minB, Math.ceil(need / daysLeft / 15) * 15));
           const b = add(k, g.name, Math.min(per, need), { goalId: g.id, app: g.app, area: g.area, reason: `${Math.round(need / 6) / 10}h left this week` });
           if (b) need -= b.minutes;
@@ -92,7 +92,11 @@ export function plan({ s, model, events = {}, asks = [], from, days, now = new D
       }
     }
   }
-  for (const k of dayKeys) out.days[k].blocks.sort((a, b) => a.start - b.start);
+  // two pieces of the same goal with only a breather between them are one block
+  for (const k of dayKeys) {
+    const l = out.days[k].blocks.sort((a, b) => a.start - b.start), max = (b) => Math.max(15, +goals.find((g) => g.id === b.goalId)?.maxBlock || 90);
+    for (let i = 0; i < l.length - 1; i++) { const a = l[i], b = l[i + 1]; if (a.goalId && a.goalId === b.goalId && a.title === b.title && b.start - a.end <= 20 && a.minutes + b.minutes <= max(a) * 1.5) { a.end = a.start + a.minutes + b.minutes; a.minutes = a.end - a.start; l.splice(i + 1, 1); out.list.splice(out.list.indexOf(b), 1); i--; } }
+  }
   out.list.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
   return out;
 }

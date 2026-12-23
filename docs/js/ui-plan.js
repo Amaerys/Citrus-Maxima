@@ -5,6 +5,7 @@ import { rt, update, model, suggestions } from './sync.js';
 import * as ST from './store.js';
 import * as SH from './shifts.js';
 import { goalWeek, weekStart } from './planner.js';
+import { germanWeek } from './insights.js';
 import { aimProgress } from './planjson.js';
 import { familyApps } from './registry.js';
 import { card, title, btn, chip, bar, sheet, field, input, select, seg } from './ui.js';
@@ -19,9 +20,12 @@ function weekCard(sugList, now) {
   const ws = weekStart(now), we = addDays(ws, 6);
   const rows = goals.map((g) => {
     const w = goalWeek(rt.s, g, sugList, now), c = g.color || ST.AREA_COLOR[g.area];
+    // German is counted from what you really did (Yuzu's minutes, German films and books), not from what was planned
+    const real = /german|deutsch/i.test(g.name) ? germanWeek(rt.s, keyOf(ws)) : null; if (real) w.done = Math.max(w.done, real.total);
     return h('div', { class: `gl ${g.paused ? 'paused' : ''}`, style: { '--c': c } }, h('span', { class: 'dot' }), h('span', { class: 'n' }, g.name),
       bar([{ v: w.done, cls: 'd' }, { v: w.acc, cls: 'a' }, { v: w.sugg, cls: 's' }], w.target),
-      h('span', { class: 'm' }, g.paused ? 'paused' : `${fmtDur(w.done + w.acc)}${w.sugg ? ` +${fmtDur(w.sugg)}` : ''} / ${fmtDur(w.target)}`));
+      h('span', { class: 'm' }, g.paused ? 'paused' : `${fmtDur(w.done + w.acc)}${w.sugg ? ` +${fmtDur(w.sugg)}` : ''} / ${fmtDur(w.target)}`),
+      real?.total ? h('span', { class: 'gl-real tiny dim' }, [real.cards ? `cards ${fmtDur(real.cards)}` : '', real.media ? `German films, shows, books ${fmtDur(real.media)}` : ''].filter(Boolean).join(' · ')) : null);
   });
   const m = model(); let work = 0, off = 0;
   for (let i = 0; i < 7; i++) { const d = SH.dayOf(m, keyOf(addDays(ws, i))); if (d.kind === 'work' && d.start != null) work += d.end - d.start; else if (d.kind === 'off' || d.kind === 'leave') off++; }
@@ -98,16 +102,16 @@ function linkLine(l) {
 function aimsView() {
   const links = linksByAim();
   const aims = ST.live(rt.s, 'aims').sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.deadline || '9').localeCompare(b.deadline || '9'));
-  return [card({}, title('Aims', btn('+ Aim', () => aimSheet(), 'sm')), aims.length ? null : h('p', { class: 'small dim' }, 'Bigger objectives with milestones, e.g. “Pass USMLE Step 1”. Tasks, habits, notes and journal pages in Mind can point at them.'),
+  return [card({}, title('Aims', btn('+ Aim', () => aimSheet(), 'sm')), aims.length ? null : h('p', { class: 'small dim' }, 'Bigger objectives with milestones, e.g. “German B2”. Tasks, habits, notes and journal pages in Mind can point at them.'),
     ...aims.map((a) => { const p = aimProgress(a), c = ST.AREA_COLOR[a.area] || 'var(--seg6)';
       return h('div', { class: `aim ${a.status}`, style: { '--c': c } },
-        h('div', { class: 'row' }, h('b', { class: 'grow' }, a.title), a.deadline ? chip(`by ${dm(a.deadline)}`, 'soft') : null, chip(`${p}%`, p >= 100 ? 'ok' : ''), btn('Edit', () => aimSheet(a), 'sm ghost')),
+        h('div', { class: 'row' }, h('b', { class: 'grow' }, a.title), a.deadline ? chip(`by ${a.deadline.slice(0, 4) === String(new Date().getFullYear()) ? dm(a.deadline) : `${a.deadline.slice(5, 7)}/${a.deadline.slice(0, 4)}`}`, 'soft') : null, chip(`${p}%`, p >= 100 ? 'ok' : ''), btn('Edit', () => aimSheet(a), 'sm ghost')),
         bar([{ v: p, cls: 'd', color: c }], 100),
         linkLine(links[a.id]),
         h('div', { class: 'ms' }, ...(a.milestones || []).map((m, i) => h('label', { class: 'msi' }, h('input', { type: 'checkbox', checked: m.done ? true : null, onChange: (e) => update((s) => { const ms = a.milestones.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)); return ST.put(s, 'aims', { ...a, milestones: ms, status: ms.length && ms.every((x) => x.done) ? 'done' : 'active' }); }) }), h('span', {}, m.title))))); }))];
 }
 function aimSheet(a = null) {
-  const t = input({ value: a?.title || '', placeholder: 'e.g. Pass USMLE Step 1', maxlength: 80 }), d = input({ type: 'date', value: a?.deadline || '' });
+  const t = input({ value: a?.title || '', placeholder: 'e.g. German B2', maxlength: 80 }), d = input({ type: 'date', value: a?.deadline || '' });
   let area = a?.area || 'study'; const ar = select(AREAS, area, (v) => { area = v; });
   const ms = h('textarea', { class: 'inp', rows: 6, placeholder: 'One milestone per line' }); ms.value = (a?.milestones || []).map((m) => (m.done ? '✓ ' : '') + m.title).join('\n');
   const close = sheet(a ? 'Edit aim' : 'New aim', [field('Aim', t), field('Kind', ar), field('Deadline', d), field('Milestones', ms),

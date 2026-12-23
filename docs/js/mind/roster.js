@@ -117,9 +117,9 @@ function inRange(s, key, k) { const m = memo(s); return !!m.lo && k >= m.lo && k
 /** The last day the roster covers, so "later days unknown" can be said out loud. null without a roster. */
 export function coverEnd() { const s = S(); if (!s) return null; const m = memo(s); return m.hi ? new Date(+m.hi.slice(0, 4), +m.hi.slice(5, 7) - 1, +m.hi.slice(8, 10)) : null; }
 
-// Transliterated Arabic names are spelt many ways (Meshal/Mishal, Merri/Mari, Mohammed/Muhammad): compare consonant skeletons, or allow one typo.
+// Transliterated Arabic names are spelt many ways (Kareem/Karim, Haddi/Hadi, Mohammed/Muhammad): compare consonant skeletons, or allow one typo.
 const norm = (x) => String(x || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9؀-ۿ ]/g, ' ').replace(/\s+/g, ' ').trim();
-export const bare = (n) => String(n || '').replace(/^Dr\.?\s+/i, '').replace(/\s+-\s+.*$/, '').trim();   // "Dr. Mohammed Mari - TL" → "Mohammed Mari"
+export const bare = (n) => String(n || '').replace(/^Dr\.?\s+/i, '').replace(/\s+-\s+.*$/, '').trim();   // "Dr. Karim Hadi - TL" → "Karim Hadi"
 const skel = (w) => w[0] + w.slice(1).replace(/[aeiouy]/g, '').replace(/(.)\1+/g, '$1');
 const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; };
 const close = (w, x) => w.length >= 4 && x.length >= 3 && /^[a-z]+$/.test(w) && (skel(w) === skel(x) || lev1(w, x));

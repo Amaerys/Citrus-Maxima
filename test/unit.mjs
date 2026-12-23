@@ -246,4 +246,53 @@ await t('deleted apps: gone from the family, links go to Yuzu, old goals follow'
   assert.ok(RG.familyApps().filter((a) => a.url).every((a) => a.logo === `${a.url}icons/icon-192.png`), 'each kept app shows its own icon');
   assert.equal(IB.pending(ST.blank(), { kumquat: SS.clean({ app: 'kumquat', inbox: [{ id: 'x', title: 'old' }] }) }).length, 0, 'a deleted app cannot send items');
 });
+
+// ── 3.2 ──
+const DT = await J('dates'), DE = await J('germany');
+const NOW = new Date(2026, 11, 23, 21, 15), upd = (d) => ({ updatedAt: new Date(2026, 11, d, 12).toISOString() });
+const withDates = SS.clean({ app: 'autolime', ...upd(23), dates: [{ id: 'ins', title: 'Car insurance ends', date: '2027-01-04', kind: 'paper', lead: 21, url: 'https://vehicular.citrusgrove.dev/?do=papers' }, { id: 'pass', title: 'Passport ends', date: '2027-12-01', lead: 240 }, { id: 'old', title: 'Past', date: '2026-12-01', lead: 1 }, { id: 'x', title: 'No date' }, null] });
+await t('dates: read, sorted, past ones left out; an app without them says undefined', () => {
+  assert.equal(withDates.dates.length, 3); assert.equal(SS.clean({ app: 'zest' }).dates, undefined);
+  assert.deepEqual(DT.upcoming({ autolime: withDates }, NOW).map((d) => d.id), ['ins', 'pass']);
+});
+await t('dates: a day event that rings the morning before and earlier; a long lead gets its own start day', () => {
+  const [ins, pass] = DT.upcoming({ autolime: withDates }, NOW), a = DT.eventsFor(ins, NOW, 'Asia/Riyadh'), b = DT.eventsFor(pass, NOW, 'Asia/Riyadh');
+  assert.equal(a.length, 1); assert.deepEqual(a[0].body.start, { date: '2027-01-04' }); assert.deepEqual(a[0].body.end, { date: '2027-01-05' }); assert.deepEqual(a[0].body.reminders.overrides.map((r) => r.minutes), [21 * 1440 - 480, 960]);
+  assert.equal(b.length, 2); assert.equal(b[1].body.start.dateTime, '2027-04-05T08:00:00'); assert.ok(b.flatMap((x) => x.body.reminders.overrides).every((r) => r.minutes >= 0 && r.minutes <= 40320), 'inside what Google allows');
+});
+await t('dates: made once, moved when they move, removed when they go; an app that went quiet loses nothing', () => {
+  const st = { autolime: withDates }, first = DT.diff(st, [], NOW); assert.equal(first.create.length, 3);
+  const there = first.create.map((e, i) => ({ id: `e${i}`, ...e })); assert.deepEqual(DT.diff(st, there, NOW), { create: [], update: [], remove: [] });
+  const moved = { autolime: { ...withDates, dates: withDates.dates.map((d) => (d.id === 'ins' ? { ...d, date: '2027-01-10' } : d)).filter((d) => d.id !== 'pass') } }, d = DT.diff(moved, there, NOW);
+  assert.deepEqual([d.create.length, d.update.length, d.remove.length], [0, 1, 2]);
+  assert.deepEqual(DT.diff({ autolime: { ...withDates, dates: undefined } }, there, NOW).remove, [], 'an older version of the app'); assert.deepEqual(DT.diff({}, there, NOW).remove, [], 'no status at all');
+  assert.equal(DT.diff(st, there, NOW, { on: false }).remove.length, 3, 'switched off: they go'); assert.deepEqual(DT.diff(st, [{ id: 'mine', summary: 'Dentist', start: { date: '2027-01-04' } }, ...there], NOW).remove, [], 'your own events are never touched');
+  assert.equal(DT.diff(st, [...there, { ...there[0], id: 'twin' }], NOW).remove[0], 'twin');
+});
+await t('old news: an app quiet for three days only shows dates that are near', () => {
+  const z = SS.clean({ app: 'zest', ...upd(18), summary: 'food on track', extra: { shopping: { open: 4 } } }); assert.deepEqual(SS.lines(z, NOW), { lines: [], score: 0, minutes: 0, stale: true });
+  assert.deepEqual(SS.lines(SS.clean({ app: 'autolime', ...upd(1), summary: 'x', dates: [{ id: 'i', title: 'Car insurance ends', date: '2026-12-24' }] }), NOW).lines, ['Car insurance ends tomorrow']);
+  assert.ok(SS.lines(SS.clean({ app: 'zest', ...upd(23), summary: 'food on track' }), NOW).lines.length);
+  const c = SS.clean({ app: 'clementine', ...upd(23), extra: { overdue: [{ name: 'Test A' }], hello: { name: 'Test B', why: 'off tomorrow' } } }); assert.deepEqual(SS.lines(c, NOW).lines, ['Say hi to Test B: off tomorrow'], 'nobody is overdue');
+});
+await t('numbers belong to the day the app wrote them; the same item sent twice is shown once', () => {
+  const o = IN.record(ST.blank(), { orange: SS.clean({ app: 'orange', ...upd(20), metrics: [{ key: 'sessions', label: 'S', value: 1, goal: 4 }] }) }, NOW); assert.deepEqual(Object.keys(o.metricLog['orange:sessions']), ['2026-12-20']);
+  const it = (id) => ({ id, type: 'task', title: 'Tyres: Camry', date: '2026-12-28', minutes: 60 }); const l = IB.pending(ST.blank(), { calamansi: SS.clean({ app: 'calamansi', ...upd(23), inbox: [it('a')] }), autolime: SS.clean({ app: 'autolime', ...upd(23), inbox: [it('b')] }) }, NOW);
+  assert.deepEqual(l.map((x) => x.app), ['autolime']);
+  assert.equal(IB.pending(ST.blank(), { calamansi: SS.clean({ app: 'calamansi', ...upd(1), inbox: [{ ...it('a'), date: '2026-12-01' }] }) }, NOW).length, 0);
+});
+await t('days after the rota ends are "not loaded": nothing is planned there', () => {
+  const m = SH.parse({ knownTo: '2026-12-24', days: [{ date: '2026-12-23', kind: 'off' }, { date: '2026-12-24', kind: 'off' }] }); assert.ok(SH.beyond(m, '2026-12-25')); assert.ok(!SH.beyond(m, '2026-12-24')); assert.ok(!SH.beyond(SH.parse({ days: [] }), '2026-12-25'), 'an older Opus says nothing: as before');
+  let s = ST.blank(); for (const g of ST.DEFAULT_GOALS) s = ST.put(s, 'goals', g, 1); const p = PL.plan({ s, model: m, from: new Date(2026, 11, 23), days: 5, now: new Date(2026, 11, 23, 8) });
+  assert.equal(p.days['2026-12-25'].label, 'rota not loaded'); assert.equal(p.days['2026-12-25'].blocks.length, 0); assert.ok(p.days['2026-12-24'].blocks.length);
+  for (const day of Object.values(p.days)) { assert.ok(day.blocks.filter((b) => b.goalId === 'g-gym').length <= 1, 'one training session a day'); for (let i = 1; i < day.blocks.length; i++) assert.ok(day.blocks[i].start >= day.blocks[i - 1].end, 'no overlap'); }
+});
+await t('the goals change: offered once, one tap, Undo gives everything back', () => {
+  let s = ST.blank(); const g = [{ id: 'g-usmle', name: 'USMLE Step 1', hoursPerWeek: 8, app: 'yuzu', area: 'study' }, { id: 'y', name: 'Yuzu reviews', hoursPerWeek: 3.5, app: 'yuzu', area: 'study' }, { id: 'de', name: 'German (Yuzu)', hoursPerWeek: 3, app: 'yuzu', area: 'study' }, { id: 'gym', name: 'Gym', hoursPerWeek: 3, app: 'orange', area: 'fitness' }]; for (const x of g) s = ST.put(s, 'goals', x, 1);
+  assert.ok(DE.offer(s)); const a = DE.apply(s, 10), by = (o, id) => o.goals[id]; assert.ok(by(a, 'g-usmle').paused && by(a, 'y').paused && !by(a, 'gym').paused); assert.equal(by(a, 'de').hoursPerWeek, 8); assert.equal(ST.live(a, 'aims')[0].milestones.length, 6); assert.ok(!DE.offer(a));
+  const u = DE.undo(s, a, 20); assert.deepEqual(ST.live(u, 'goals').map(({ u: _u, ...x }) => x), g); assert.equal(ST.live(u, 'aims').length, 0); assert.ok(!DE.offer(DE.notNow(s))); assert.deepEqual(ST.merge(a, s).goals.de.hoursPerWeek, 8, 'the other device follows');
+});
+await t('German hours are what was really done', () => {
+  const s = { metricLog: { 'yuzu:minutes': { '2026-12-20': { v: 30 }, '2026-12-22': { v: 25 }, '2026-12-19': { v: 90 } }, 'sudachi:german-minutes': { '2026-12-21': { v: 40 } } } }; assert.deepEqual(IN.germanWeek(s, '2026-12-20'), { cards: 55, media: 40, total: 95 });
+});
 console.log(`${n} passed${process.exitCode ? ', some FAILED' : ''}`);

@@ -24,3 +24,10 @@ One Google client serves every app. It needs `https://citrus.citrusgrove.dev` un
 Version 2 (rota parser, team, career and their tests) is in the history, at commit 91aa160.
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
+
+## 3.2.0 (23/12/2026)
+- `js/dates.js`: each app may list deadlines in `status.json › dates` ({ id, title, date, kind, lead, url }). Asked once, Citrus keeps them on the "Citrus" calendar (`extendedProperties.private.citrusDate`). An app that lists none (an older version) or stops reporting loses nothing; `knownTo` in Opus's shifts.json is optional too.
+- `js/germany.js`: one card changes the old Step 1 goals to Germany, with Undo.
+- An app not opened for three days shows only its near dates; its other lines, asks and numbers are left out of Today.
+- Days after the rota ends read "Rota not loaded" and get no suggestions. German hours count Yuzu's minutes and MyLibrary's German minutes.
+

@@ -2,6 +2,7 @@
 // as text, only https links survive, numbers are checked. `lines()` turns one app's status into the few lines Today shows.
 import { str, num, isKey, keyOf, addDays, fromKey, daysBetween, dm } from './util.js';
 import { byId } from './registry.js';
+import { cleanDates } from './dates.js';
 
 const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 const https = (u) => { const s = String(u || ''); return /^https:\/\/[^\s]+$/.test(s) ? s.slice(0, 400) : ''; };
@@ -23,7 +24,7 @@ export function clean(raw, folderApp = '') {
     next: raw.next && raw.next.title ? { title: str(raw.next.title, 80), minutes: Math.max(0, Math.round(+raw.next.minutes || 0)) } : null,
     due: num(raw.due) != null ? Math.max(0, Math.min(99999, Math.round(+raw.due))) : null,
     estimatedMinutes: num(raw.estimatedMinutes), pending: arr(raw.pending, 10).map((p) => str(p, 90)).filter(Boolean),
-    metrics, asks, actions, inbox, byTag: !!raw.drive?.byTag,
+    metrics, asks, actions, inbox, dates: cleanDates(raw.dates), byTag: !!raw.drive?.byTag,
     extra: raw.extra && typeof raw.extra === 'object' && !Array.isArray(raw.extra) ? raw.extra : {},
     _modified: str(raw._modified, 30),
   };
@@ -32,6 +33,9 @@ export function clean(raw, folderApp = '') {
 export function ageMin(st, now = Date.now()) { const t = Date.parse(st?.updatedAt || ''); return Number.isFinite(t) ? Math.max(0, Math.round((now - t) / 60000)) : null; }
 /** Day-bound parts (today's meals, free tonight, tasks today…) only count on the day the status was written. */
 export const fresh = (st, now = new Date()) => !st?.today?.date || st.today.date === keyOf(now);
+/** An app not opened for three days: what it wrote about "today" is history, so nothing of it is shown as news. */
+export const STALE_MIN = 3 * 1440;
+export const isStale = (st, now = Date.now()) => { const a = ageMin(st, +now); return a == null || a > STALE_MIN; };
 export const asksToday = (st, now = new Date()) => (st?.asks || []).filter((a) => a.date === keyOf(now));
 
 const X = (st) => st?.extra || {};
@@ -50,7 +54,7 @@ const READERS = {
     const bd = arr(e.birthdays, 6).filter((b) => b && b.name && (+b.inDays === 0 || +b.inDays === 1));
     if (bd.length) { out.push(`Birthday ${+bd[0].inDays === 0 ? 'today' : 'tomorrow'}: ${names(bd.map((b) => str(b.name, 30)))}`); score = 80; }
     if (fresh(st, now)) { const ft = arr(e.freeTonight, 8).filter((f) => f && f.name); if (ft.length) { out.push(`Free tonight: ${names(ft.map((f) => str(f.name, 20)))}`); score = Math.max(score, 45); } }
-    const od = arr(e.overdue, 8).filter((f) => f && f.name); if (od.length) out.push(`Overdue to meet: ${names(od.map((f) => str(f.name, 20)))}`);
+    if (fresh(st, now) && e.hello?.name) { out.push(`Say hi to ${str(e.hello.name, 24)}${e.hello.why ? `: ${str(e.hello.why, 60)}` : ''}`); score = Math.max(score, 42); }
     return { lines: out, score };
   },
   calamansi(st) {   // Broom
@@ -103,11 +107,16 @@ function generic(st, now) {
 /** Today's lines for one app: [{lines, score, minutes}] — never more than 3 lines. */
 export function lines(st, now = new Date()) {
   if (!st) return { lines: [], score: 0, minutes: 0 };
+  if (isStale(st, now)) {   // only what is still true: its dates in the next two weeks
+    const k = keyOf(now), to = keyOf(addDays(now, 14)), near = (st.dates || []).filter((d) => d.date >= k && d.date <= to).slice(0, 3);
+    const l = near.map((d) => { const n = daysBetween(now, fromKey(d.date)); return `${d.title} ${n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`}`; });
+    const first = near[0] ? daysBetween(now, fromKey(near[0].date)) : 99;
+    return { lines: l, score: first <= 1 ? 80 : first <= 7 ? 55 : l.length ? 30 : 0, minutes: 0, stale: true };
+  }
   const r = (READERS[st.app] || generic)(st, now);
   if (READERS[st.app] && !r.lines.length) Object.assign(r, generic(st, now), { score: Math.min(r.score, generic(st, now).score) });
   const minutes = asksToday(st, now).reduce((t, a) => t + a.minutes, 0) || (fresh(st, now) && !st.today?.done ? (st.next?.minutes || 0) : 0);
-  const stale = ageMin(st) == null || ageMin(st) > 3 * 1440;
-  return { lines: r.lines.slice(0, 3), score: stale ? Math.min(r.score, 12) : r.score, minutes };
+  return { lines: r.lines.slice(0, 3), score: r.score, minutes };
 }
 /** Name, colour and logo, from the registry first (so renamed apps show their new names), then the status. */
 export function meta(app, st) {

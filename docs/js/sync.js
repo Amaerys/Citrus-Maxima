@@ -7,6 +7,7 @@ import * as SS from './status.js';
 import * as IN from './insights.js';
 import * as RV from './reviews.js';
 import * as CAL from './calendar.js';
+import * as DT from './dates.js';
 import * as PJ from './planjson.js';
 import { organise } from './organise.js';
 import { familyApps } from './registry.js';
@@ -29,6 +30,8 @@ export const rt = {
 export const model = () => SH.parse(rt.shiftsRaw);
 MSY.onChange(() => { clearTimeout(mindTimer); mindTimer = setTimeout(() => { if (G.isSignedIn()) syncAll({ light: true }).catch(() => {}); }, 3000); });
 let mindTimer = 0;
+// 3.2 reads more from each status (dates): files read by an older Citrus are read once more
+if (ST.cacheGet('reader', 1) !== 2) { rt.files = {}; ST.cacheSet('files', {}); ST.cacheSet('reader', 2); }
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 const notify = () => { for (const f of subs) try { f(); } catch (e) { console.error(e); } };
@@ -44,7 +47,7 @@ try { if (localStorage.getItem('citrus.dirty')) rt.dirty = true; } catch {}
 export function setCache(k, v) { rt[k] = v; ST.cacheSet(k, v); }
 /** The plan suggestions for the visible days, from the current state. */
 export function suggestions(days, from = new Date()) {
-  const asks = Object.values(rt.statuses).flatMap((st) => (st.asks || []).map((a) => ({ ...a, app: st.app })));
+  const asks = Object.values(rt.statuses).flatMap((st) => (SS.isStale(st) ? [] : st.asks || []).map((a) => ({ ...a, app: st.app })));
   try { asks.push(...M.asks(MS.get(), from, days).map((a) => ({ ...a, app: 'mind' }))); } catch (e) { console.warn('mind asks', e); }   // tasks with an estimate, habits with minutes
   return plan({ s: rt.s, model: model(), events: rt.events, asks, from, days, now: new Date() });
 }
@@ -104,6 +107,7 @@ export async function syncAll({ manual = false, light = false } = {}) {
       if (rt.dirty) await step('save', async () => { const f = await G.putJson(rt.citrusFolder, ST.REMOTE_NAME, ST.prune(rt.s)); rt.files[f.id] = f.modifiedTime; rt.dirty = false; try { localStorage.removeItem('citrus.dirty'); } catch {} });
       if (rt.s.imported) await step('plan.json', () => G.putJson(rt.citrusFolder, 'plan.json', PJ.build({ s: rt.s, model: model(), suggestions: suggestions(10).list })));
       if (ST.setting(rt.s, 'pushCalendar')) await step('calendar', () => CAL.sync(G, rt.s, { from: addDays(startOfDay(new Date()), -1) }));
+      if (!light && ST.setting(rt.s, 'pushDates') !== null) { const st = DT.stamp(rt.statuses, rt.s); if (manual || st !== ST.cacheGet('dates', '')) await step('dates', async () => { await DT.sync(G, rt.s, rt.statuses); ST.cacheSet('dates', st); }); }
       await step('alarms', () => MSY.syncReminders(G));
       if (MSY.isDirty()) await step('mind', () => MSY.syncMind(G, rt.citrusFolder, rt.files));
       if (ST.setting(rt.s, 'organise') && Date.now() - rt.organisedAt > 20 * 3600000 && !light) await step('organise', async () => { const r = await organise(G, rt.statuses); setCache('organiseReport', { ...r, map: undefined, at: Date.now() }); setCache('organisedAt', Date.now()); });

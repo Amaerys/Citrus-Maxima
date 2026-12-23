@@ -274,3 +274,15 @@ html[data-motion="off"] *, html[data-motion="off"] *::before { animation: none !
 .dir-app .grow b, .dir-app .grow .tiny { display: block; }
 .dir-app .grow .tiny { font-weight: 600; line-height: 1.3; margin-top: 2px; }
 .dir-app span:last-child { overflow: visible; }
+/* 3.2: goals changed, dates, quiet apps, a toast with one action */
+#toast { display: flex; align-items: center; gap: 12px; }
+#toast.show { pointer-events: auto; }
+.toast-act { border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px; }
+.germany .chg { display: grid; grid-template-columns: minmax(84px, 34%) 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.chg-a { font-weight: 800; } .chg.out .chg-a { text-decoration: line-through; color: var(--muted); } .chg.out .chg-b { color: var(--muted); }
+.dates .dt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dates .dt .grow { min-width: 0; } .dt-w { display: flex; flex-direction: column; align-items: flex-end; font-weight: 800; white-space: nowrap; font-size: .9em; line-height: 1.3; } .dates .dt:hover .grow { text-decoration: underline; text-underline-offset: 3px; }
+.quiet-line { margin: 14px 4px 0; line-height: 1.5; }
+.gl-real { grid-column: 2 / -1; margin-top: -4px; }
+#toast { width: max-content; }
+.view-plan > .seg { margin-bottom: 14px; }

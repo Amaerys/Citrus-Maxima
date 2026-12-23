@@ -2,6 +2,7 @@
 // it, and remembers what you did (state.seen, synced). Nothing is acted on without a tap. Pure.
 import { keyOf } from './util.js';
 import { isRemoved } from './registry.js';
+import { isStale } from './status.js';
 const OWNER = { posting: 'mandarin', swap: 'mandarin', nurse: 'mandarin', task: 'mind', note: 'mind' };   // tasks and notes stay in Citrus (the Mind tab)
 /** [{ key, app, item, owner, can: ['plan'|'calendar'|'open'] }] newest first, skipping handled and expired items. */
 export function pending(s, statuses, now = new Date()) {
@@ -11,6 +12,7 @@ export function pending(s, statuses, now = new Date()) {
     for (const it of st.inbox || []) {
       const key = `${st.app}:${it.id}`;
       if (s?.seen?.[key] || (it.expires && it.expires < today)) continue;
+      if (it.date && it.date < today && isStale(st, now)) continue;   // an app not opened for days, about a day that has passed
       const owner = st.app === 'claude' ? OWNER[it.type] || 'mind' : st.app;
       const can = [];
       if (it.type === 'event' && it.date && it.start && it.end) can.push('calendar');
@@ -19,6 +21,8 @@ export function pending(s, statuses, now = new Date()) {
       out.push({ key, app: st.app, owner, item: it, can });
     }
   }
-  return out.sort((a, b) => (a.item.date || '9').localeCompare(b.item.date || '9') || a.key.localeCompare(b.key)).slice(0, 30);
+  // the same thing sent twice (Broom and Vehicular both wrote about the tyres): one is enough, from the app the subject belongs to
+  const best = new Map(); for (const p of out) { const k = `${p.item.type}|${String(p.item.title || p.key).toLowerCase().trim()}|${p.item.date || ''}`, c = best.get(k); if (!c || (c.app === 'calamansi' && p.app !== 'calamansi')) best.set(k, p); }
+  return [...best.values()].sort((a, b) => (a.item.date || '9').localeCompare(b.item.date || '9') || a.key.localeCompare(b.key)).slice(0, 30);
 }
 export const markSeen = (s, key, now = Date.now()) => ({ ...s, seen: { ...s.seen, [key]: now } });

@@ -4,13 +4,16 @@ import { keyOf, addDays } from './util.js';
 import { byId, isRemoved } from './registry.js';
 
 const LOWER_BETTER = /overdue|due|expiring|open|late/i;
+/** The day a status was written: a number without a date belongs to that day, not to the day Citrus read it. */
+const wrote = (st, today) => { const t = Date.parse(st.updatedAt || ''); if (!Number.isFinite(t)) return today; const k = keyOf(new Date(t)); return k < today ? k : today; };
+const QUIET = /^clementine:friends-overdue$/;   // Sudachi no longer counts anyone as overdue
 /** Today's numbers from every status → metricLog (one cell per series per day; returns the same object when nothing changed). */
 export function record(s, statuses, now = new Date()) {
   let log = s.metricLog, changed = false; const today = keyOf(now);
   for (const st of Object.values(statuses)) {
     if (!st || isRemoved(st.app)) continue;
     for (const m of st.metrics || []) {
-      const series = `${st.app}:${m.key}`, d = m.date && m.date <= today ? m.date : today, cell = { v: m.value, goal: m.goal, label: m.label, unit: m.unit };
+      const series = `${st.app}:${m.key}`, d = m.date && m.date <= today ? m.date : wrote(st, today), cell = { v: m.value, goal: m.goal, label: m.label, unit: m.unit };
       const cur = log[series]?.[d];
       if (cur && cur.v === cell.v && cur.goal === cell.goal) continue;
       if (!changed) { log = { ...log }; changed = true; }
@@ -24,7 +27,7 @@ const nameOf = (app) => byId(app)?.name || app;
 export function week(s, now = new Date()) {
   const cut = keyOf(addDays(now, -8)), byApp = {};
   for (const [series, cells] of Object.entries(s?.metricLog || {})) {
-    const i = series.indexOf(':'); if (i < 1) continue; const app = series.slice(0, i); if (isRemoved(app)) continue;
+    const i = series.indexOf(':'); if (i < 1 || QUIET.test(series)) continue; const app = series.slice(0, i); if (isRemoved(app)) continue;
     const d = Object.keys(cells || {}).sort().pop(); if (!d || d < cut) continue;
     const c = cells[d]; if (!c || !Number.isFinite(+c.v)) continue;
     const key = series.slice(i + 1), goal = Number.isFinite(+c.goal) ? +c.goal : null, v = +c.v, lower = LOWER_BETTER.test(key) || (goal === 0 && LOWER_BETTER.test(c.label || ''));
@@ -37,6 +40,11 @@ export function week(s, now = new Date()) {
 }
 export function behind(s, now = new Date()) {
   return week(s, now).flatMap((g) => g.rows.filter((r) => r.ok === false).map((r) => ({ ...r, app: g.app, name: g.name, gap: r.lower ? 0.5 : r.goal ? (r.goal - r.v) / r.goal : 1 }))).sort((a, b) => b.gap - a.gap).slice(0, 5);
+}
+/** Minutes of German really spent in the week from `from`: Yuzu's study minutes and German films, shows and books in MyLibrary. */
+export function germanWeek(s, from) {
+  const to = keyOf(addDays(new Date(`${from}T12:00:00`), 7)), sum = (series) => Object.entries(s?.metricLog?.[series] || {}).reduce((t, [d, c]) => t + (d >= from && d < to && +c?.v > 0 ? +c.v : 0), 0);
+  const cards = Math.round(sum('yuzu:minutes')), media = Math.round(sum('sudachi:german-minutes')); return { cards, media, total: cards + media };
 }
 export const KIND_LABEL = { postnight: 'after a night', night: 'on nights', day: 'on day shifts', off: 'on days off', leave: 'on leave' };
 /** For each daily series with enough history: the average by kind of day, when the gap is worth saying. */

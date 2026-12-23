@@ -14,9 +14,12 @@ export function parse(raw) {
     else if (kind === 'work') day.kind = 'work';
     days[d.date] = day;
   }
-  return { me: raw?.me?.name ? str(raw.me.name, 40) : '', days, updatedAt: str(raw?.updatedAt, 30) };
+  const knownTo = isKey(raw?.knownTo) ? raw.knownTo : '';   // the last day the rota covers (Opus 2.8); older files don't say
+  return { me: raw?.me?.name ? str(raw.me.name, 40) : '', days, knownTo, updatedAt: str(raw?.updatedAt, 30) };
 }
 export const dayOf = (model, k) => model?.days?.[k] || { date: k, kind: 'unknown', code: '', label: '' };
+/** The rota isn't loaded that far: not a day off, simply not known yet. */
+export const beyond = (model, k) => !!model?.knownTo && k > model.knownTo && !model.days?.[k];
 export const isNight = (d) => d?.kind === 'work' && (d.overnight || d.type === 'N' || /^N/.test(d.code || ''));
 /** The previous day's night still running into this date (minutes after midnight it ends), or 0. */
 export function tailEnd(model, k) { const p = dayOf(model, keyOf(addDays(fromKey(k), -1))); return p.kind === 'work' && p.overnight && p.end > 1440 ? p.end - 1440 : 0; }

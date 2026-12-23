@@ -28,7 +28,7 @@ export function dial({ model, date, set, events = [], blocks = [], suggestions =
   if (isToday) { const [x, y] = pt(rOut, nm), deg = (ang(nm) * 180) / Math.PI; parts.push(svg('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: 5, ry: 7.5, transform: `rotate(${deg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`, class: 'pip-now' })); }
   const f = focus(model, now);
   const line2 = !isToday ? (d.kind === 'work' && d.start != null ? `${d.code} ${hm(d.start)}–${hm(d.end)}` : d.kind === 'leave' ? 'leave' : 'free')
-    : f.when === 'tail' ? `${f.day.code} until ${hm(f.endsAt)}` : f.when === 'now' ? `${f.day.code} · ends in ${fmtDur(f.day.end - nm)}` : f.when === 'later' ? `${f.day.code} starts in ${fmtDur(f.day.start - nm)}` : f.when === 'leave' ? (f.day.label || 'leave') : tailEnd(model, k) ? 'after a night' : 'free day';
+    : f.when === 'tail' ? `${f.day.code} until ${hm(f.endsAt)}` : f.when === 'now' ? `${f.day.code} · ends in ${fmtDur(f.day.end - nm)}` : f.when === 'later' ? `${f.day.code} starts in ${fmtDur(f.day.start - nm)}` : f.when === 'leave' ? (f.day.label || 'leave') : tailEnd(model, k) ? 'after a night' : d.kind === 'work' ? 'shift done' : d.kind === 'unknown' ? '' : 'free day';
   const t1 = svg('text', { x: C, y: C + 3, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 800, fill: 'var(--text)', class: 'now-t' }); t1.textContent = isToday ? hm(nm) : (d.code || '—');
   const t2 = svg('text', { x: C, y: C + 21, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)' }); t2.textContent = line2;
   const label = `Your day as a 24-hour ring: ${line2}${isToday ? `; now ${hm(nm)}` : ''}`;

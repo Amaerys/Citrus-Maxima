@@ -14,6 +14,8 @@ import { firstFree } from './planner.js';
 import { appLogo } from './logo.js';
 import { card, title, btn, chip, openApp } from './ui.js';
 import * as MIND from './ui-mind.js';
+import * as DT from './dates.js';
+import * as DE from './germany.js';
 
 export function colorOf(b) {
   const g = rt.s.goals[b.goalId]; if (g?.color) return g.color;
@@ -28,8 +30,8 @@ function hero(now) {
   const blocks = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped');
   const sug = suggestions(1, now).days[k]?.blocks || [];
   const d = SH.dayOf(m, k);
-  const big = f.when === 'tail' ? `${f.day.label || f.day.code}` : f.when === 'now' || f.when === 'later' ? `${d.label || d.code}` : f.when === 'leave' ? (d.label || 'Leave') : SH.tailEnd(m, k) ? 'Off, after a night' : d.kind === 'unknown' ? 'No shift info yet' : 'Day off';
-  const sub = f.when === 'tail' ? `since yesterday · until ${hm(f.endsAt)}` : (f.when === 'now' || f.when === 'later') && d.start != null ? `${hm(d.start)}–${hm(d.end)} · ${fmtDur(d.end - d.start)}${d.with?.length ? ` · with ${d.with.slice(0, 3).join(', ')}` : ''}` : f.when === 'tomorrow' && f.day.kind === 'work' && f.day.start != null ? `Tomorrow ${f.day.label || f.day.code} ${hm(f.day.start)}–${hm(f.day.end)}` : f.when === 'tomorrow' && f.day.kind === 'leave' ? 'Tomorrow: leave' : f.when === 'tomorrow' && f.day.kind === 'off' ? 'Tomorrow: off' : '';
+  const big = f.when === 'tail' ? `${f.day.label || f.day.code}` : f.when === 'now' || f.when === 'later' ? `${d.label || d.code}` : f.when === 'leave' ? (d.label || 'Leave') : SH.tailEnd(m, k) ? 'Off, after a night' : d.kind === 'work' ? 'Shift done' : SH.beyond(m, k) ? 'Rota not loaded' : d.kind === 'unknown' ? 'No shift info yet' : 'Day off';
+  const sub = f.when === 'tail' ? `since yesterday · until ${hm(f.endsAt)}` : (f.when === 'now' || f.when === 'later') && d.start != null ? `${hm(d.start)}–${hm(d.end)} · ${fmtDur(d.end - d.start)}${d.with?.length ? ` · with ${d.with.slice(0, 3).join(', ')}` : ''}` : f.when === 'tomorrow' && f.day.kind === 'work' && f.day.start != null ? `Tomorrow ${f.day.label || f.day.code} ${hm(f.day.start)}–${hm(f.day.end)}` : f.when === 'tomorrow' && f.day.kind === 'leave' ? 'Tomorrow: leave' : f.when === 'tomorrow' && f.day.kind === 'off' ? 'Tomorrow: off' : f.when === 'tomorrow' && SH.beyond(m, keyOf(addDays(now, 1))) ? 'Tomorrow: the next rota is not in Opus yet' : '';
   // next up: the next accepted block, else the next suggestion, else the shift
   const nextB = [...blocks, ...sug].filter((b) => b.end > nm).sort((a, b) => a.start - b.start)[0];
   const next = nextB ? h('div', { class: 'next' }, h('span', { class: 'next-k' }, nextB.start <= nm ? 'Now' : `Next ${hm(nextB.start)}`), h('b', {}, nextB.title), h('span', { class: 'dim' }, ` ${fmtDur(nextB.end - nextB.start)}`),
@@ -73,6 +75,29 @@ export function inboxCard(limit = 4) {
     }),
     items.length > limit ? h('div', { class: 'tiny dim' }, `+${items.length - limit} more in Apps`) : null);
 }
+/** The goals changed: Step 1 out, Germany in. One tap, with Undo. */
+function germanyCard() {
+  if (!DE.offer(rt.s)) return null; const c = DE.change(rt.s), h0 = c.german?.hoursPerWeek || 0;
+  const row = (a, b, cls) => h('div', { class: `chg ${cls}` }, h('span', { class: 'chg-a' }, a), h('span', { class: 'chg-b' }, b));
+  return card({ class: 'germany' }, title('Your goal is Germany now'), h('p', { class: 'small' }, 'Citrus still plans Step 1 every week. Change it to this?'),
+    ...c.pause.map((g) => row(g.name, 'paused', 'out')), row('German', `${h0 ? `${h0} h → ` : ''}${Math.max(DE.HOURS, h0)} h a week${c.fold.length ? ', Yuzu reviews included' : ''}`, 'in'), row('New aim', 'Internal medicine in Germany, with six steps: B1 in June, B2 in December, the two exams, a training post', 'in'),
+    h('div', { class: 'row wrap acts' }, btn('Change my goals', () => { const before = rt.s; update((s) => DE.apply(s)); toast('Goals changed', '', { label: 'Undo', run: () => update((s) => DE.undo(before, s)) }); }, 'primary'), btn('Keep them', () => update((s) => DE.notNow(s)), 'ghost')));
+}
+const inDays = (k, now) => { const n = Math.round((new Date(`${k}T12:00`) - new Date(`${keyOf(now)}T12:00`)) / 864e5); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 14 ? `in ${n} days` : n < 70 ? `in ${Math.round(n / 7)} weeks` : `in ${Math.round(n / 30.4)} months`; };
+const dateRow = (d, now) => { const m = SS.meta(d.app, rt.statuses[d.app]); return h('button', { type: 'button', class: 'dt', onClick: () => openApp(d.app, d.url) }, appLogo(m, 20), h('span', { class: 'grow' }, d.title), h('span', { class: 'dt-w' }, inDays(d.date, now), h('span', { class: 'tiny dim' }, `${d.date.slice(8)}/${d.date.slice(5, 7)}${d.date.slice(0, 4) === String(now.getFullYear()) ? '' : `/${d.date.slice(0, 4)}`}`))); };
+/** The dates your apps keep: asked once whether they may ring from your calendar, then only the near ones. */
+function datesCard(now) {
+  const on = ST.setting(rt.s, 'pushDates'), all = DT.upcoming(rt.statuses, now); if (!all.length) return null;
+  const near = all.filter((d) => d.date <= keyOf(addDays(now, Math.max(14, Math.min(60, d.lead)))));
+  if (on === null) return card({ class: 'dates' }, title(`${all.length} date${all.length === 1 ? '' : 's'} to remember`), h('p', { class: 'small' }, 'Put them in your phone’s calendar? They ring in time even if you never open an app.'), ...all.slice(0, 4).map((d) => dateRow(d, now)), all.length > 4 ? h('div', { class: 'tiny dim' }, `and ${all.length - 4} more`) : null,
+    h('div', { class: 'row wrap acts' }, btn('Put them in my calendar', () => { update((s) => ST.withSetting(s, 'pushDates', true)); toast('They go on your Citrus calendar at the next sync'); document.dispatchEvent(new Event('citrus:sync')); }, 'primary'), btn('No', () => update((s) => ST.withSetting(s, 'pushDates', false)), 'ghost')));
+  return near.length ? card({ class: 'dates' }, title('Coming up'), ...near.slice(0, 5).map((d) => dateRow(d, now))) : null;
+}
+/** Apps not opened for a while: said once, in one quiet line, instead of showing old numbers as if they were today's. */
+function quietLine(now) {
+  const q = familyApps().map((a) => rt.statuses[a.id]).filter((st) => st && SS.isStale(st, now)); if (!q.length) return null;
+  return h('div', { class: 'tiny dim quiet-line' }, `Not opened lately: ${q.map((st) => `${SS.meta(st.app, st).name}${st.updatedAt ? ` (${st.updatedAt.slice(8, 10)}/${st.updatedAt.slice(5, 7)})` : ''}`).join(', ')}. Citrus leaves out what they said back then.`);
+}
 export function todayPlanCard(now) {
   const k = keyOf(now), day = suggestions(1, now).days[k]; const sug = day?.blocks || [];
   const acc = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped').sort((a, b) => a.start - b.start);
@@ -104,7 +129,8 @@ export function reviewsCard({ compact = false } = {}) {
 /** The Today column: hero, then everything else ranked. `top` cards stay open. */
 export function renderToday(now = new Date(), { top = 5 } = {}) {
   const ranked = [], add = (el, score) => { if (el) ranked.push({ el, score }); };
-  add(inboxCard(), 96);
+  add(germanyCard(), 99); add(inboxCard(), 96);
+  add(datesCard(now), ST.setting(rt.s, 'pushDates') === null ? 90 : 58);
   add(todayPlanCard(now), 66);
   for (const a of familyApps()) { const st = rt.statuses[a.id]; if (!st) continue; const info = SS.lines(st, now); if (!info.lines.length) continue; add(appCard(a.id, info, now), info.score + Math.min(15, info.minutes / 6)); }
   add(acrossCard({ compact: true }), IN.behind(rt.s).length ? 52 : 20);
@@ -113,6 +139,7 @@ export function renderToday(now = new Date(), { top = 5 } = {}) {
   ranked.sort((a, b) => b.score - a.score);
   const open = ranked.slice(0, top).map((r) => r.el), rest = ranked.slice(top).map((r) => r.el);
   return [hero(now), ...open, rest.length ? h('details', { class: 'more' }, h('summary', {}, `More for today · ${rest.length}`), ...rest) : null,
+    quietLine(now),
     !Object.keys(rt.statuses).length ? card({ class: 'empty' }, h('p', {}, 'Your apps appear here once Citrus has read their status from Drive. Sign in under Settings, then pull to refresh.')) : null];
 }
 export const tomorrowKey = (now) => keyOf(addDays(now, 1));

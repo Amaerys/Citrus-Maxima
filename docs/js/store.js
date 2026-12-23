@@ -13,15 +13,14 @@ export const DEFAULT_SETTINGS = {
   shiftDayMax: 30,                 // most planned on a 12-hour shift day (minutes)
   planDays: 7,
   calendars: ['primary'],          // read for busy time
+  pushDates: null,                 // the apps' deadlines on your calendar: null = not asked yet, true, false
   pushCalendar: true,              // accepted blocks go to a "Citrus" calendar
   notify: true,
   briefAt: 60,                     // morning brief this many minutes before a shift (or 08:00 off days)
   organise: true,
 };
 export const DEFAULT_GOALS = [
-  { id: 'g-usmle', name: 'USMLE Step 1', area: 'study', hoursPerWeek: 8, app: 'yuzu', color: '#e07bff' },
-  { id: 'g-yuzu', name: 'Yuzu reviews', area: 'study', hoursPerWeek: 3.5, app: 'yuzu', color: '#f2d34b', minBlock: 20, maxBlock: 45 },
-  { id: 'g-german', name: 'German (Yuzu)', area: 'study', hoursPerWeek: 3, app: 'yuzu', color: '#c58cff' },
+  { id: 'g-german', name: 'German (Yuzu)', area: 'study', hoursPerWeek: 8, app: 'yuzu', color: '#c58cff', minBlock: 20, maxBlock: 90 },
   { id: 'g-gym', name: 'Gym (SinSet)', area: 'fitness', hoursPerWeek: 3, app: 'orange', color: '#ffcc00', minBlock: 35, maxBlock: 60 },
   { id: 'g-social', name: 'Friends and family', area: 'social', hoursPerWeek: 4, app: 'clementine', color: '#ff4d5e', minBlock: 60, maxBlock: 180 },
 ];

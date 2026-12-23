@@ -37,6 +37,7 @@ export function renderSettings(rerender) {
       h('div', { class: 'grid2' }, timeIn('wake', 'Day starts'), timeIn('sleep', 'Bedtime'), timeIn('postNightWake', 'After a night, nothing before'), numIn('buffer', 'Kept clear around a shift (min)', 0, 180, 15), numIn('shiftDayMax', 'Most planned on a shift day (min)', 0, 240, 15),
         field('Days ahead', select([[3, '3'], [7, '7'], [10, '10']], ST.setting(s, 'planDays'), (v) => set('planDays', +v))))),
     card({}, title('Calendar'), toggle('pushCalendar', 'Put accepted blocks on a “Citrus” calendar (moved and removed with the plan)'),
+      h('label', { class: 'tog' }, h('input', { type: 'checkbox', checked: ST.setting(s, 'pushDates') ? true : null, onChange: (e) => { set('pushDates', e.target.checked); document.dispatchEvent(new Event('citrus:sync')); } }), h('span', {}, 'Put your apps’ dates there too (papers, licences, car, birthdays), with reminders')),
       h('div', { class: 'sub-h' }, 'Read for busy time'),
       cals?.length ? h('div', { class: 'cal-list' }, ...cals.filter((c) => c.summary !== 'Citrus').map((c) => h('label', { class: 'tog' }, h('input', { type: 'checkbox', checked: chosen.includes(c.id) || (c.primary && chosen.includes('primary')) ? true : null, onChange: (e) => { const id = c.primary ? 'primary' : c.id; set('calendars', e.target.checked ? [...new Set([...chosen, id])] : chosen.filter((x) => x !== id)); } }), h('span', {}, c.summary || c.id))))
         : h('p', { class: 'small dim' }, signed ? 'Loading your calendars…' : 'Sign in to choose calendars.')),

@@ -129,6 +129,7 @@ export function boot() {
   setInterval(() => { tick(); const busy = document.querySelector('.scrim, .sheet-bg, body > .search') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); if ((view.tab === 'today' || view.tab === 'mind') && document.visibilityState === 'visible' && !busy) render(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); if (G.isSignedIn() && Date.now() - rt.lastSync > 60000) syncAll({}).catch(() => {}); } });
   document.addEventListener('citrus:render', () => render());
+  document.addEventListener('citrus:sync', () => { if (G.isSignedIn()) syncAll({ manual: true }).catch(() => {}); });
   document.addEventListener('citrus:go', (e) => go(e.detail));
   addEventListener('online', () => G.isSignedIn() && syncAll({}).catch(() => {}));
   tick();
