@@ -25,6 +25,9 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.7.1 (23/12/2026)
+- The one Google sign-in for all the Citrus apps (`quiet.js`, the same file in every app; the service is in the Yuzu repo, `worker/suite.ts`): the page goes to Google and comes back, the key renews by itself, signing out counts for every app. Without the service it works for an hour at a time. `test/signin.mjs` runs the app at its own address with an imitated Google and service.
+
 ## 3.7.0 (23/12/2026)
 - Plan › Germany: hours of German really done, how far each deck level is, the hours a week that reach B1 and B2 in time, the next step, all steps, and the papers with the ones that go old after three months (`road.js`, `ui-road.js`; ticks in `papers`, lines met per week and typed hours in `road`, both in the second file). Hours per level are the Goethe-Institut's own ranges.
 - Patterns (Plan › Year): two groups of days and their averages, only with five days in each and a clear gap (`patterns.js`).

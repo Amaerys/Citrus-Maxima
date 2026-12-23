@@ -20,7 +20,7 @@ export async function startUpdates({ opened = false } = {}) {
   const sw = navigator.serviceWorker; if (!sw) return; const had = !!sw.controller; let last = Date.now();
   // the new release may also be let in by the page that was just left (it says so while it goes away): then this one is the old one, and follows
   sw.addEventListener('controllerchange', () => { if (!had) return; if (going || (!touched && !busy())) return location.reload(); told = true; toast('A new version of Citrus is ready', '', { label: 'Refresh', run: () => location.reload() }); });
-  try { reg = await sw.register('sw.js'); } catch { return; }
+  try { reg = await sw.register('sw.js'); } catch { return; } if (!reg) return;
   reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') ready(); }); }); ready();
   reg.update().catch(() => {});   // ask at every start: a browser puts its own look off for minutes when the app is opened often
   document.addEventListener('visibilitychange', () => {

@@ -28,12 +28,13 @@ export function renderSettings(rerender) {
   if (signed && !cals) { cals = []; G.calendars().then((c) => { cals = c; rerender(); }).catch(() => { cals = null; }); }
   const chosen = ST.setting(s, 'calendars') || ['primary'];
   const org = rt.organiseReport;
-  const g = card({}, title('Google'), h('p', { class: 'small' }, signed ? `Signed in · syncs every few minutes${rt.lastSync ? ` · last ${ago(Date.now() - rt.lastSync)}` : ''}` : G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in once: Citrus reads your apps from Drive and plans on your calendar.'),
+  const g = card({}, title('Google'), h('p', { class: 'small' }, signed ? `Signed in · syncs every few minutes${rt.lastSync ? ` · last ${ago(Date.now() - rt.lastSync)}` : ''}` : G.wasSignedIn() ? 'Signed out. One tap and it syncs again.' : 'Sign in once: Citrus reads your apps from Drive and plans on your calendar.'),
       G.problem && !signed ? h('p', { class: 'small warn', role: 'alert' }, G.problem) : null,
       h('div', { class: 'row wrap acts' }, signed ? btn('Sync now', () => syncAll({ manual: true }).then((r) => toast(r?.problems?.length ? `Synced with ${r.problems.length} problem(s)` : 'Synced')), 'primary') : btn('Sign in with Google', () => enter(), 'primary'),
-        signed ? btn('Sign out', () => { G.signOut(); rerender(); }, 'ghost') : null),
+        signed ? btn('Sign out of all Citrus apps', () => { G.signOut(); toast('Signed out in all your Citrus apps'); rerender(); }, 'ghost') : null),
+      signed ? h('p', { class: 'tiny dim' }, 'One sign-in counts for all your Citrus apps, and so does signing out, on every device.') : null,
       signed ? null : h('details', { class: 'other-way' }, h('summary', { class: 'small' }, 'It doesn’t work'),
-        h('div', { class: 'row wrap acts' }, btn('Pick another Google account', () => enter({ account: true }), 'sm'), G.standalone() ? btn('Try a small window instead', () => enter({ redirect: false }), 'sm') : btn('Use the whole page instead', () => enter({ redirect: true }), 'sm')),
+        h('div', { class: 'row wrap acts' }, btn('Start again with any Google account', () => { G.signOut(); enter(); }, 'sm')),
         h('p', { class: 'tiny dim' }, 'Your data stays on this device either way.')),
       rt.problems?.length ? h('ul', { class: 'tiny warn' }, ...rt.problems.slice(0, 6).map((p) => h('li', {}, p))) : null);
   const look = card({}, title('Look on this device'),

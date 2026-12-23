@@ -1,53 +1,53 @@
-// Signing in to Google in the installed app (standalone) and in a browser tab, against an imitated Google that sometimes wants a
-// screen. A tap must always end in "signed in" or in plain words: never back at the same button without a word. Needs Playwright.
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright'), ROOT = path.join(import.meta.dirname, '..', 'docs');
+// Signing in to Google (docs/js/quiet.js, the same file in every app) in the whole app, at its own address, against an imitated Google and
+// an imitated shared sign-in. A tap must always end in "signed in" or in plain words, and an ended key must renew by itself.
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright'), ROOT = path.join(import.meta.dirname, '..', 'docs'), HOME = 'https://citrus.citrusgrove.dev/';
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const server = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'), p = path.join(ROOT, u.pathname.endsWith('/') ? `${u.pathname}index.html` : u.pathname); if (!fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); });
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}`, browser = await chromium.launch(); let bad = 0; const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) bad++; };
-const DRIVE = 'https://www.googleapis.com/auth/drive', CAL = 'https://www.googleapis.com/auth/calendar';
-/** google(params, n): what Google answers to the n-th question: { token } | { error } | { screen: then } */
-async function app({ token = null, google, standalone = true, storage = {} }) {
-  const ctx = await browser.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true }), asked = [];
-  await ctx.route(/fonts\.|citrusgrove\.dev|gsi\/client/, (r) => r.abort());
-  await ctx.route(/googleapis\.com\/(drive|upload|calendar|oauth2)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: r.request().url().includes('/about') ? '{"user":{"emailAddress":"test@example.com"}}' : r.request().method() === 'GET' ? '{"files":[],"items":[]}' : '{"id":"x1","name":"x"}' }));
-  await ctx.route(/accounts\.google\.com\/o\/oauth2/, (r) => {
-    const p = Object.fromEntries(new URL(r.request().url()).searchParams), frame = !!r.request().frame().parentFrame(); if (!frame) asked.push(p);
-    const a = frame ? { error: 'interaction_required' } : google(p, asked.length), back = (o) => `${p.redirect_uri}#${new URLSearchParams({ state: p.state, ...o })}`;
-    const to = a.token ? back({ access_token: 'fresh', expires_in: '3599', scope: a.scope || `${DRIVE} ${CAL}`, ...(a.state ? { state: a.state } : {}) }) : back({ error: a.error });
-    return r.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(to)})</script>` });
+const browser = await chromium.launch(); let bad = 0; const ok = (c, m) => { console.log(c ? '  ✓' : '  ✗', m); if (!c) bad++; };
+const DRIVE = 'https://www.googleapis.com/auth/drive', ALL = `openid ${DRIVE} ${DRIVE}.file ${DRIVE}.appdata https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/userinfo.email`, ME = 'test@example.com';
+/** google(params, n) → { ok } | { error } | { scope }; service: what the shared sign-in answers, null when it cannot be reached. */
+async function app({ token = null, google = () => ({ ok: true }), service = null, cookie = '', email = ME, storage = {} } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 372, height: 800 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }), asked = [], told = [];
+  await ctx.route(/fonts\./, (r) => r.abort());
+  await ctx.route((u) => u.href.startsWith(HOME), (r) => { const u = new URL(r.request().url()), p = path.join(ROOT, u.pathname.endsWith('/') ? 'index.html' : u.pathname); return fs.existsSync(p) ? r.fulfill({ status: 200, contentType: T[path.extname(p)] || 'application/octet-stream', body: fs.readFileSync(p) }) : r.fulfill({ status: 404, body: '' }); });
+  await ctx.route((u) => /citrusgrove\.dev$/.test(u.hostname) && !u.href.startsWith(HOME), (r) => {
+    const u = new URL(r.request().url()); if (!u.pathname.startsWith('/api/google/suite') || !service) return r.abort();
+    const cors = { 'access-control-allow-origin': HOME.slice(0, -1), 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type, x-requested-with' }; if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const what = u.pathname.slice('/api/google/suite'.length), body = JSON.parse(r.request().postData() || '{}'); told.push([what, body]); return r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(service(what, body)) });
   });
-  await ctx.addInitScript(([token, standalone, storage]) => {
-    if (standalone) { const m = window.matchMedia.bind(window); window.matchMedia = (q) => (/display-mode: standalone/.test(q) ? { matches: true, addEventListener() {}, removeEventListener() {} } : m(q)); }
-    if (!localStorage.getItem('t.seed')) { localStorage.setItem('t.seed', '1'); if (token) localStorage.setItem('citrus.token', JSON.stringify(token)); for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v); }
-  }, [token, standalone, storage]);
-  const page = await ctx.newPage(); await page.goto(`${base}/`); await page.waitForFunction(() => window.__citrus); await page.evaluate(() => window.__citrus.go('settings'));
-  const tap = async (name = /^Sign in with Google$/) => { await page.locator('main button', { hasText: name }).first().click(); await page.waitForTimeout(1500); await page.waitForFunction(() => window.__citrus); await page.waitForTimeout(300); };
-  return { page, ctx, asked, tap, signed: () => page.evaluate(() => JSON.parse(localStorage.getItem('citrus.token') || 'null')?.access_token === 'fresh'), text: () => page.locator('#app').innerText() };
+  await ctx.route(/googleapis\.com\//, (r) => (/\/revoke/.test(r.request().url()) ? (told.push(['revoke']), r.fulfill({ status: 200, body: '' })) : r.fulfill({ status: 200, contentType: 'application/json', body: r.request().url().includes('/about') ? JSON.stringify({ user: { emailAddress: email } }) : r.request().method() === 'GET' ? '{"files":[],"items":[]}' : '{"id":"x1","name":"x"}' })));
+  await ctx.route(/accounts\.google\.com\/o\/oauth2/, (r) => {
+    const p = Object.fromEntries(new URL(r.request().url()).searchParams), frame = !!r.request().frame().parentFrame(); if (!frame) asked.push(p); const a = frame ? { error: 'interaction_required' } : google(p, asked.length), code = p.response_type === 'code';
+    const o = new URLSearchParams({ state: a.state || p.state, ...(a.error ? { error: a.error } : code ? { code: '4/abc' } : { access_token: 'fresh', expires_in: '3599', scope: a.scope || ALL }) });
+    return r.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(`${p.redirect_uri}${code ? '?' : '#'}${o}`)})</script>` });
+  });
+  if (cookie) await ctx.addCookies([{ name: 'citrus_on', value: cookie, domain: '.citrusgrove.dev', path: '/', secure: true }]);
+  await ctx.addInitScript(([token, storage]) => { if (window.parent !== window || !/citrusgrove/.test(location.host) || localStorage.getItem('t.seed')) return; localStorage.setItem('t.seed', '1'); if (token) localStorage.setItem('citrus.token', JSON.stringify(token)); for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v); }, [token, storage]);
+  const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.stack)); const up = () => page.waitForFunction(() => window.__citrus); await page.goto(HOME); await up(); await page.waitForTimeout(250);
+  const key = () => page.evaluate(() => JSON.parse(localStorage.getItem('citrus.token') || 'null')?.access_token || ''), text = () => page.locator('#app').innerText(), pill = page.locator('.topbar .top-in');
+  const tap = async (b = pill) => { await b.click(); await page.waitForTimeout(900); await up(); await page.waitForTimeout(400); };
+  return { page, ctx, asked, told, errors, key, text, pill, tap, mark: async () => (await ctx.cookies(HOME)).find((c) => c.name === 'citrus_on')?.value || '' };
 }
-const old = { access_token: 'old', exp: Date.now() - 36e5 };   // signed in yesterday: the key ended
-const strict = (p) => (p.prompt === 'none' ? { error: 'interaction_required' } : { token: true });
-
-console.log('installed app, the key ended, Google wants a screen');
-{ const a = await app({ token: old, google: strict }); await a.tap(); ok(await a.signed(), 'one tap signs in'); ok(a.asked.length === 1 && a.asked[0].prompt !== 'none', `Google is asked once, and allowed to show a screen (${a.asked.map((x) => x.prompt ?? '-')})`); await a.page.waitForTimeout(500); ok(await a.page.evaluate(() => localStorage.getItem('citrus.google.email')) === 'test@example.com', 'whose Google it is is remembered for the quiet renewal'); await a.ctx.close(); }
-console.log('the same with the address known');
-{ const a = await app({ token: old, google: strict, storage: { 'citrus.google.email': 'test@example.com' } }); await a.tap(); ok(a.asked[0]?.login_hint === 'test@example.com' && !a.asked[0].prompt, 'Google gets the address and no forced screen'); ok(await a.signed(), 'signed in'); await a.ctx.close(); }
-console.log('Google says no once, then lets you in');
-for (const error of ['login_required', 'interaction_required', 'account_selection_required', 'consent_required']) { const a = await app({ token: old, google: (p, n) => (n === 1 ? { error } : { token: true }) }); await a.tap(); ok(await a.signed() && a.asked.length === 2, `${error}: goes on once by itself`); await a.ctx.close(); }
-console.log('Google keeps saying no');
-{ const a = await app({ token: old, google: () => ({ error: 'login_required' }) }); await a.tap(); ok(a.asked.length === 2, `it stops after the second no (${a.asked.length})`); ok(/Google did not let Citrus in/.test(await a.text()), 'and says so in plain words'); await a.ctx.close(); }
-{ const a = await app({ token: old, google: () => ({ error: 'access_denied' }) }); await a.tap(); ok(a.asked.length === 1 && /You closed Google’s page/.test(await a.text()), 'Cancel at Google is said, not repeated'); await a.ctx.close(); }
-console.log('a box left unticked');
-{ const a = await app({ google: (p, n) => ({ token: true, scope: n === 1 ? DRIVE : '' }) }); await a.tap(); ok(!(await a.signed()) && /both boxes/.test(await a.text()), 'the missing permission is named'); await a.tap(); ok(/consent/.test(a.asked[1].prompt) && await a.signed(), 'the next tap shows the boxes again'); await a.ctx.close(); }
-console.log('coming back in another window');
-{ const a = await app({ token: old, google: strict }); const two = await a.ctx.newPage(); await two.goto(`${base}/`); await two.waitForFunction(() => window.__citrus); await two.evaluate(() => window.__citrus.go('settings')); await two.evaluate(() => { sessionStorage.clear(); });
-  const url = new Promise((r) => { a.ctx.route(/accounts\.google\.com\/o\/oauth2/, (x) => { if (x.request().frame().parentFrame()) return x.abort(); r(x.request().url()); return x.fulfill({ status: 204, body: '' }); }); }); a.page.locator('main button', { hasText: /^Sign in with Google$/ }).click().catch(() => {}); const p = new URL(await url).searchParams;
-  await two.goto(`${base}/#${new URLSearchParams({ state: p.get('state'), access_token: 'fresh', expires_in: '3599', scope: `${DRIVE} ${CAL}` })}`); await two.reload(); await two.waitForFunction(() => window.__citrus); await two.waitForTimeout(500); ok(await a.signed(), 'the answer counts although another window asked'); await a.page.waitForTimeout(400); ok(!/Sign in with Google/.test(await a.text()), 'and the first window notices by itself'); await a.ctx.close(); }
-console.log('an answer nobody asked for');
-{ const a = await app({ google: strict }); await a.page.goto(`${base}/?x#access_token=evil&state=nope&expires_in=3599`); await a.page.waitForFunction(() => window.__citrus); await a.page.waitForTimeout(300); ok(await a.page.evaluate(() => !localStorage.getItem('citrus.token')), 'a key from a stranger’s link is not taken'); await a.ctx.close(); }
-console.log('the button at the top');
-for (const token of [old, null]) { const a = await app({ token, google: strict }); await a.page.evaluate(() => window.__citrus.go('today')); await a.page.locator('.topbar .top-in').click(); await a.page.waitForTimeout(1200); await a.page.waitForFunction(() => window.__citrus); await a.page.waitForTimeout(300); ok(await a.signed() && await a.page.locator('.topbar [aria-label="Sync now"]').count() === 1, `${token ? 'signed out by time' : 'never signed in'}: one press signs in, then it is the sync button`); await a.ctx.close(); }
-console.log('the screen itself');
-{ const a = await app({ token: old, google: strict }); ok(await a.page.locator('main .card').first().locator(':scope > .row button:visible').count() === 1, 'one sign-in button, the other way behind it'); await a.page.locator('summary', { hasText: 'It doesn’t work' }).click(); ok(await a.page.locator('button', { hasText: 'Pick another Google account' }).isVisible(), 'the other ways are one press away'); await a.ctx.close(); }
-await browser.close(); server.close(); console.log(bad ? `sign-in: ${bad} FAILED` : 'sign-in: all passed'); process.exit(bad ? 1 : 0);
+const old = { access_token: 'old', exp: Date.now() - 36e5 }, known = { 'citrus.google.email': ME }, say = (t, f) => f().catch((e) => ok(false, `${t}: ${String(e.message).slice(0, 200)}`)), hour = (o = {}) => ({ status: 'ok', access_token: 'shared', expires_in: 3600, scope: ALL, email: ME, ...o });
+await Promise.all([
+  say('without the service', async () => {
+    const a = await app({ token: old, storage: known }); ok((await a.pill.innerText()) === 'Sign in', 'the button at the top says Sign in'); ok(await a.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and fits a narrow phone'); await a.tap();
+    ok(await a.key() === 'fresh', 'one tap signs in, also when the shared sign-in cannot be reached'); ok(a.asked.length === 1 && a.asked[0].prompt !== 'none' && a.asked[0].login_hint === ME, 'Google may show its screen and gets the known address'); ok(!/access_token|state=/.test(a.page.url()) && !a.errors.length, `the address is clean ${a.errors}`); await a.ctx.close();
+  }),
+  say('with the service', async () => {
+    const a = await app({ service: (w) => (w === '/start' ? hour({ access_token: 'lasting' }) : { status: 'signin', why: 'none' }) }); await a.tap(); ok(await a.key() === 'lasting', 'a first sign-in through the shared service'); const s = a.told.find(([w]) => w === '/start')?.[1];
+    ok(a.asked[0].response_type === 'code' && a.asked[0].access_type === 'offline' && s?.code === '4/abc' && s.verifier?.length >= 43, 'it asks for a sign-in that lasts, and the code goes only to the service'); ok(!/code=/.test(a.page.url()), 'the code is off the address'); await a.ctx.close();
+  }),
+  say('an hour later', async () => { const a = await app({ token: old, storage: known, cookie: 'abc', service: () => hour() }); await a.page.waitForTimeout(500); ok(await a.key() === 'shared' && !a.asked.length && await a.pill.count() === 0, 'an ended key renews without a tap'); await a.ctx.close(); }),
+  say('another app is signed in', async () => { const a = await app({ service: () => hour() }); await a.tap(); ok(await a.key() === 'shared' && !a.asked.length, 'a sign-in in another app counts here, with no Google page'); await a.ctx.close(); }),
+  say('sign out', async () => {
+    const a = await app({ token: { access_token: 'x', exp: Date.now() + 3e6 }, storage: known, cookie: 'abc', service: (w) => (w === '/end' ? { status: 'ok' } : hour()) }); await a.page.evaluate(() => window.__citrus.go('settings')); await a.page.getByRole('button', { name: 'Sign out of all Citrus apps' }).click(); await a.page.waitForTimeout(500);
+    ok(!(await a.key()) && a.told.some(([w, b]) => w === '/end' && b.id === 'abc') && !(await a.mark()), 'Sign out ends it for all the apps'); await a.page.reload(); await a.page.waitForFunction(() => window.__citrus); await a.page.waitForTimeout(600); ok(!(await a.key()), 'and it stays signed out'); await a.ctx.close();
+  }),
+  say('Google says no', async () => { const a = await app({ token: old, google: () => ({ error: 'access_denied' }) }); await a.tap(); ok(a.asked.length === 1 && /closed before it finished/.test(await a.text()), 'closing Google’s page is said once, in plain words'); await a.ctx.close(); }),
+  say('a box left unticked', async () => { const a = await app({ google: () => ({ scope: DRIVE }) }); await a.tap(); ok(!(await a.key()) && /not every box was ticked/.test(await a.text()), 'a box left unticked is named'); await a.ctx.close(); }),
+  say('another account', async () => { const a = await app({ token: old, storage: known, email: 'other@example.com' }); await a.tap(); ok(await a.key() !== 'fresh' && /belongs to test@example\.com/.test(await a.text()), 'another Google account is not mixed in'); await a.ctx.close(); }),
+  say('a stranger’s link', async () => { const a = await app(); await a.page.goto(`${HOME}?x=1#access_token=evil&state=nope&expires_in=3599`); await a.page.reload(); await a.page.waitForFunction(() => window.__citrus); await a.page.waitForTimeout(300); ok(!(await a.key()), 'a key from a stranger’s link is not taken'); await a.ctx.close(); }),
+  say('offline', async () => { const a = await app({ token: old }); await a.page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }); window.__citrus.render(); }); ok(await a.pill.count() === 0, 'offline there is no sign-in button'); await a.ctx.close(); }),
+]);
+await browser.close(); console.log(bad ? `sign-in: ${bad} FAILED` : 'sign-in: all passed'); process.exit(bad ? 1 : 0);

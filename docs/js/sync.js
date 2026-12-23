@@ -184,7 +184,7 @@ async function importOld() {
 export const backupList = () => (rt.citrusFolder ? BK.listBackups(G, rt.citrusFolder) : Promise.resolve([]));
 /** One dated file of every app on Drive (backup.js). say(name): what is being read. → { file, name, backup } */
 export async function backupNow(say) {
-  if (!G.isSignedIn()) throw new Error(G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in with Google first.');
+  if (!G.isSignedIn()) throw new Error(G.wasSignedIn() ? 'Signed out of Google. Tap Sign in.' : 'Sign in with Google first.');
   if (!rt.citrusFolder) rt.citrusFolder = await G.tagged('citrus'); if (!rt.citrusFolder) throw new Error('Sync once first.');
   const backup = await BK.collect(G, { citrus: { ...ST.normalize(rt.s), more: MO.normalize(rt.more) }, mind: MSY.strip(MS.get()) }, { version: VERSION, say });
   return { ...(await BK.store(G, rt.citrusFolder, backup)), backup };

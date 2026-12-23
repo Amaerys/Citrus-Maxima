@@ -29,7 +29,7 @@ html[data-ui="arcade"] { --rs: 0px; }
 html[data-ui="paper"] .seg button.active { color: #fff; }
 .seg.wrap { flex-wrap: wrap; border-radius: 16px; }
 .mind .card.hero, .sheet-bg .card.hero { padding: var(--pad); border: 1px solid var(--line); background: radial-gradient(120% 90% at 100% 0%, var(--accent-soft) 0%, transparent 55%), var(--card); }
-.mind .card.hero::before { display: block; }
+
 .mind .card.warn { border-color: var(--warn); }
 .mind .pg-head { margin: 6px 0 12px; } .mind .pg-h { font-size: 1.15em; font-weight: 800; }
 .mind input:not([type=checkbox]):not([type=radio]):not([type=range]), .mind select, .mind textarea,
