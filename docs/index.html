@@ -20,6 +20,10 @@
 <body>
 <div id="app"><div class="boot">Citrus</div></div>
 <noscript>Citrus needs JavaScript.</noscript>
-<script type="module" src="js/app.js"></script>
+<script>/* a new version was being put online while this page loaded (some files new, some old): try again by itself, three times */
+function citrusLate(){var n=0;try{n=+sessionStorage.getItem("citrus.late")||0;sessionStorage.setItem("citrus.late",n+1)}catch(e){n=3}
+if(n<3)return setTimeout(function(){location.reload()},2500*(n+1));
+document.querySelector(".boot").innerHTML='<p>Citrus did not finish loading. Your data is safe.</p><button class="btn primary" type="button" onclick="sessionStorage.removeItem(\'citrus.late\');location.reload()">Try again</button>'}</script>
+<script type="module" src="js/app.js" onerror="citrusLate()" onload="try{sessionStorage.removeItem('citrus.late')}catch(e){}"></script>
 </body>
 </html>

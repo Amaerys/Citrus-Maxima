@@ -22,6 +22,7 @@ node test/mind.mjs                      # Mind's rules
 TZ=Asia/Riyadh node test/journal.mjs    # the journal, the notes of other apps, facts about people
 TZ=Asia/Riyadh node test/backup.mjs     # the one backup and the year page
 TZ=Asia/Riyadh node test/e2e.cjs        # the whole app against an imitated Google; needs Playwright (NODE_PATH to its folder)
+node test/late.mjs                      # opened while a new version is being put online
 TZ=Asia/Riyadh node test/family.mjs     # each app's restore from the one backup, in a browser; needs the other repos beside this one
 ```
 Release: list any new file in `docs/sw.js`, raise the version in BOTH `docs/js/version.js` and `docs/sw.js`, run the tests, push `main`. Cloudflare Workers Builds deploys every push; the latest commit on GitHub shows a "Workers Builds" check. An open app offers the new version itself.

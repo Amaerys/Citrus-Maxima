@@ -29,6 +29,7 @@ Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit o
 - **One backup of all your apps** (`js/backup.js`, `js/ui-backup.js`): Settings, one button, one dated file on Drive with the data of nine apps; once a week by itself. Look inside, restore Citrus here, or open the other app's own preview (`?do=restore&file=<Drive id>`). Nothing is replaced before you choose, and it says when the app holds something newer. Not in it: Dragonfruit, Yuzu (it has its own), photos and PDFs.
 - **Your year** (`js/year.js`, `js/ui-year.js`): Plan > Year, twelve rows from what the apps share: shifts, German, workouts, meals, people, journal. `status.json > extra.months` in the apps.
 - Google renews by itself (`js/quiet.js`). When it cannot, a small Reconnect in the top bar; the banner only after a day without a sync.
+- 3.4.1: opened while a new version is being put online, Citrus tries again by itself instead of staying on its name.
 - Your places by the name Opus shows on the dial and in Plan, not the rota's codes. One suggestion left today shows once, not twice.
 
 ## 3.2.0 (23/12/2026)

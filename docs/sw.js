@@ -1,7 +1,7 @@
 // Citrus 3 service worker — Cloudflare-safe (claude/cloudflare-move.md): Pages answers /index.html with a 308 to /, and a page
 // answered from a redirected response fails to open. So the shell is cached as `./` only, every cached response is stored as a
 // plain copy, and page loads are answered from the cached `./` when offline. Google APIs and fonts go straight to the network.
-const VERSION = '3.4.0';
+const VERSION = '3.4.1';
 const CACHE = `citrus-${VERSION}`;
 const JS = ['app', 'util', 'google', 'store', 'registry', 'status', 'shifts', 'planner', 'insights', 'reviews', 'inbox', 'planjson', 'calendar', 'organise', 'sync', 'logo', 'dial', 'ui', 'ui-today', 'ui-plan', 'ui-apps', 'ui-settings', 'notify', 'version', 'ui-mind', 'mind-sync', 'dates', 'germany', 'quiet', 'backup', 'ui-backup', 'year', 'ui-year',
   ...['mind', 'journal', 'notes', 'lock', 'roster', 'day', 'custom', 'viz', 'bits', 'migrate', 'store', 'store-alerts', 'util', 'journal-ui', 'notes-ui', 'tasks-ui', 'today-ui', 'people', 'feed', 'write-ui'].map((f) => `mind/${f}`)];
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     // network first (fresh app), the cached shell when offline; never answer with a redirected response
     e.respondWith((async () => {
-      try { const r = await fetch(req); if (r.ok && !r.redirected) { const c = await caches.open(CACHE); c.put('./', r.clone()); } return r.redirected ? plain(r) : r; }
+      try { const r = await fetch(req); if (r.ok && !r.redirected && url.pathname === '/') { const c = await caches.open(CACHE); c.put('./', r.clone()); } return r.redirected ? plain(r) : r; }
       catch { return (await caches.match('./')) || new Response('Citrus is offline and has not been opened here before.', { status: 503, headers: { 'Content-Type': 'text/plain' } }); }
     })());
     return;
