@@ -17,6 +17,8 @@ import { ctx as mindCtx } from './mind/bits.js';
 import { pomelo, orbit } from './logo.js';
 import { familyApps, byId } from './registry.js';
 import * as NT from './notify.js';
+import { momentSheet } from './ui-day.js';
+import { startUpdates } from './updates.js';
 import { VERSION } from './version.js';
 
 const TABS = [['today', 'Today'], ['plan', 'Plan'], ['mind', 'Mind'], ['apps', 'Apps'], ['settings', 'Settings']];
@@ -73,7 +75,8 @@ export function render() {
     mindCtx.refocus = null;
     const app = document.getElementById('app');
     const nameOf = (d) => d.querySelector('summary')?.textContent || '', openOnes = new Set([...app.querySelectorAll('details[open]')].map(nameOf));   // a sync that ends must not fold what you just opened
-    app.replaceChildren(...[topbar(), banner(), h('main', { id: 'main', class: wide() ? 'is-wide' : '' }, body()), tabs(), boxFab()].filter(Boolean));
+    let main; try { main = body(); } catch (e) { console.error(e); main = h('div', { class: 'view' }, h('h1', {}, 'Something went wrong here'), h('p', {}, 'This page could not be shown. Everything you saved is safe, and the other tabs still work.'), h('button', { class: 'btn primary', type: 'button', onClick: () => location.reload() }, 'Open Citrus again')); }
+    app.replaceChildren(...[topbar(), banner(), h('main', { id: 'main', class: wide() ? 'is-wide' : '' }, main), tabs(), boxFab()].filter(Boolean));
     if (openOnes.size) for (const d of app.querySelectorAll('details:not([open])')) if (openOnes.has(nameOf(d)) && nameOf(d)) d.open = true;
     document.documentElement.dataset.tab = view.tab;
     scrollTo(0, scroll); if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
@@ -91,6 +94,7 @@ function incoming() {
     const t = [...new Set([q.get('title'), q.get('text'), q.get('url')].map((x) => String(x || '').trim()).filter(Boolean))].join(' ').slice(0, 2000); history.replaceState(null, '', location.pathname); setTimeout(() => openBox(t), 60); return;
   }
   if (MIND.writeLink(q, location.hash)) { view.tab = 'mind'; history.replaceState(null, '', location.pathname); return; }
+  if (['morning', 'night'].includes(q.get('do'))) { const w = q.get('do'); view.tab = 'today'; history.replaceState(null, '', location.pathname); setTimeout(() => momentSheet(w), 60); return; }
   const d = (q.get('do') || location.hash.slice(1)).toLowerCase(); if (TABS.some(([id]) => id === d)) { view.tab = d; changed = true; } else if (MIND.mindAction(d)) { view.tab = 'mind'; changed = true; }
   const from = (q.get('from') || '').toLowerCase(); if (from) { const a = byId(from) || familyApps().find((x) => x.name.toLowerCase() === from); if (a) toast(`Back from ${a.name}`); changed = true; setTimeout(() => syncAll({}).catch(() => {}), 400); }
   if (changed || location.hash) history.replaceState(null, '', location.pathname);
@@ -146,7 +150,7 @@ export function boot() {
   document.addEventListener('citrus:go', (e) => go(e.detail));
   addEventListener('online', () => G.isSignedIn() && syncAll({}).catch(() => {}));
   tick();
-  if (wantSW) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (wantSW) startUpdates();
   window.__citrus = { rt, render, go, version: VERSION, keyOf, ST, rerenderAll, MIND, openBox, boxOpen };
 }
 boot();

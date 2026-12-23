@@ -1,6 +1,7 @@
 // The parts of the writing sheet that know your shifts and your people: the shift line on top, the bar of names under the page
 // (who was on with you, or who a half-typed "@sa" may be), the offer to keep "(…)" as a small fact, and the pages that arrive from
 // another app (a shift note from Opus) until they are saved. DOM; the rules live in people.js.
+import { ico, art } from '../icons.js';
 import { h, toast } from './util.js';
 import * as P from './people.js';
 import { S } from './bits.js';
@@ -33,7 +34,7 @@ export function whoBar(ta, card, facts) {
     if (sig !== last) { last = sig; box.replaceChildren(...(list.length ? [h('span', { class: 'tiny dim' }, ty ? 'Who?' : 'On with you'), ...list.map(chip)] : ty?.q ? [h('span', { class: 'tiny dim' }, `New name: ${P.nameOf(ty.q)}`)] : [])); }
     const s = S(), offers = P.brackets(ta.value).filter(o => !P.hasFact(s, o.name, o.text)).slice(-4), on = (o) => facts.some(f => P.nk(f.name) === P.nk(o.name) && f.text === o.text);
     for (const f of [...facts]) if (!offers.some(o => o.text === f.text && P.nk(o.name) === P.nk(f.name))) facts.splice(facts.indexOf(f), 1);   // the words changed: so did the offer
-    keep.replaceChildren(...offers.map(o => h('button', { type: 'button', class: `fact-offer ${on(o) ? 'on' : ''}`, 'aria-pressed': String(on(o)), onPointerdown: (e) => e.preventDefault(), onClick: () => { if (on(o)) facts.splice(facts.findIndex(f => f.text === o.text), 1); else facts.push(o); paint(); } }, h('i', { 'aria-hidden': 'true' }, on(o) ? '✓' : '＋'), h('span', {}, on(o) ? 'Kept about ' : 'Keep about ', h('b', {}, o.name), `: ${o.text}`))));
+    keep.replaceChildren(...offers.map(o => h('button', { type: 'button', class: `fact-offer ${on(o) ? 'on' : ''}`, 'aria-pressed': String(on(o)), onPointerdown: (e) => e.preventDefault(), onClick: () => { if (on(o)) facts.splice(facts.findIndex(f => f.text === o.text), 1); else facts.push(o); paint(); } }, h('i', { 'aria-hidden': 'true' }, ico(on(o) ? 'check' : 'plus', 16)), h('span', {}, on(o) ? 'Kept about ' : 'Keep about ', h('b', {}, o.name), `: ${o.text}`))));
   };
   for (const ev of ['input', 'keyup', 'click', 'focus']) ta.addEventListener(ev, paint);
   paint(); return h('div', {}, box, keep);

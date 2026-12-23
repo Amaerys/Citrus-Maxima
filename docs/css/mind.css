@@ -344,8 +344,8 @@ html[data-serif="on"] .serif, html[data-serif="on"] textarea.write { font-family
 .kchip.k-off, .kchip.k-leave {background: var(--green-soft); color: var(--green);}
 .td-acts {display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px;}
 .td-acts .btn {flex: 1 1 auto;}
-.rate .faces {display: flex; gap: 6px; justify-content: space-between; margin-top: 8px;}
-.face {flex: 1; font-size: 26px; padding: 8px 0; border-radius: 14px; background: var(--card2); border: 2px solid transparent; filter: grayscale(.6); opacity: .8;}
+.faces {display: flex; gap: 6px; justify-content: space-between; margin-top: 8px;}
+.face {flex: 1; display: grid; place-items: center; padding: 8px 0; border-radius: 14px; background: var(--card2); border: 2px solid transparent; opacity: .75;}
 .face.on {border-color: var(--orange); background: var(--orange-soft); filter: none; opacity: 1;}
 .rate-note {width: 100%; margin-top: 8px;}
 .gsteps {display: grid; gap: 8px; margin-top: 12px;}
@@ -438,6 +438,6 @@ details.adv > summary {cursor: pointer; color: var(--muted); font-weight: 600; p
 .feed-apps { margin-top: 10px; } .feed-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; } .feed-filters select { width: auto; max-width: 100%; flex: 1 1 130px; font-size: 13px; } .feed-filters select.on { border-color: var(--orange); font-weight: 700; }
 .msub .at { color: var(--honey); font-weight: 650; } .arrived { margin-bottom: 10px; } .cal .mdot.only-note { opacity: .55; }
 .who[data-who] { cursor: pointer; }
-.pick.energy .bolts, .bolts { letter-spacing: -.42em; margin-right: .42em; font-size: .86em; }
+
 .segbar { max-width: 100%; } @media (max-width: 420px) { .segbar .seg { display: flex; max-width: 100%; } .segbar .seg button { flex: 1 1 auto; min-width: 0; padding-left: 5px; padding-right: 5px; font-size: 13px; } }
 .ask { display: flex; align-items: flex-start; gap: 4px; } .ask .prompt { min-width: 0; } .ask .btn { flex: none; margin-top: 6px; color: var(--muted); }

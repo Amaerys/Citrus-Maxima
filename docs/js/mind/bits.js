@@ -2,7 +2,7 @@
 // the tick button, confirm-twice buttons, Undo, and voice dictation. DOM only; the rules live in mind/journal/notes.
 import { h, toast, keyOf, fromKey, relDay } from './util.js';
 import * as M from './mind.js';
-import { ico } from '../icons.js';
+import { ico, art } from '../icons.js';
 
 /** Filled by app.js: S(), update(fn), sheet(content), render(), go(view, part), undoTo(before), cheer(el), goals(), apps(), kinds(date), journalOpen(), unlock(after) */
 export const ctx = {};
@@ -19,12 +19,12 @@ export function pick(options, value, onPick, cls = '') {
   paint(value); return box;
 }
 export const areaColor = (id) => M.areaOf(id)?.color || 'var(--muted)';
-export const areaPick = (value, onPick) => pick([['', 'None'], ...M.AREAS.map(a => [a.id, `${a.emoji} ${a.name}`, a.color])], value, onPick);
+export const areaPick = (value, onPick) => pick([['', 'None'], ...M.AREAS.map(a => [a.id, h('span', { class: 'ap' }, art(a.art, 20), a.name), a.color])], value, onPick);
 /** Goals come from Citrus Plan: a select of its active aims (and the one already linked, even if Plan no longer lists it). */
 export function aimSelect(value, onPick) {
   const aims = M.activeAims(ctx.goals()), known = aims.some(a => a.id === value);
   const sel = h('select', { 'aria-label': 'Goal', onChange: () => onPick(sel.value) }, h('option', { value: '' }, aims.length ? 'None' : 'None (add aims in Plan › Aims)'),
-    ...aims.map(a => h('option', { value: a.id }, `${M.areaOf(a.area)?.emoji || '◆'} ${a.title}`)), value && !known ? h('option', { value }, 'A goal Citrus no longer lists') : null);
+    ...aims.map(a => h('option', { value: a.id }, a.title)), value && !known ? h('option', { value }, 'A goal Citrus no longer lists') : null);
   sel.value = value || ''; return sel;
 }
 export const aimTitle = (id) => M.aimOf(ctx.goals(), id)?.title || '';

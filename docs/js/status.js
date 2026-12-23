@@ -131,5 +131,5 @@ export function also(st) { const a = st?.extra?.also, url = https(a?.url); retur
 /** Name, colour and logo, from the registry first (so renamed apps show their new names), then the status. */
 export function meta(app, st) {
   const a = byId(app);
-  return { id: app, name: a?.name || st?.title || app, color: a?.color || st?.color || '#9aa0b1', icon: (a?.name || st?.title || app)[0].toUpperCase(), logo: a?.logo || '' };
+  return { id: app, name: a?.name || st?.title || app, color: a?.color || st?.color || '#9aa0b1', icon: String(a?.name || st?.title || app || '·').charAt(0).toUpperCase(), logo: a?.logo || '' };
 }

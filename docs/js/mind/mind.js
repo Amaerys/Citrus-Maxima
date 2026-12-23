@@ -13,14 +13,14 @@ const str = (v, n = 140) => (typeof v === 'string' ? v : typeof v === 'number' ?
 const DAY = 86400000;
 
 export const AREAS = [
-  { id: 'health', name: 'Health', color: '#5fd38d', emoji: '💪' },
-  { id: 'career', name: 'Career', color: '#4fb3ff', emoji: '🩺' },
-  { id: 'learning', name: 'Learning', color: '#e0b43a', emoji: '📚' },
-  { id: 'money', name: 'Money', color: '#3cc7b5', emoji: '💰' },
-  { id: 'people', name: 'People', color: '#c58cff', emoji: '🤝' },
-  { id: 'fun', name: 'Fun', color: '#ff8a3d', emoji: '🎮' },
-  { id: 'calm', name: 'Calm', color: '#8e9bff', emoji: '🌿' },
-  { id: 'home', name: 'Home', color: '#ff8fa3', emoji: '🏠' },
+  { id: 'health', name: 'Health', color: '#5fd38d', art: 'muscle' },
+  { id: 'career', name: 'Career', color: '#4fb3ff', art: 'stethoscope' },
+  { id: 'learning', name: 'Learning', color: '#e0b43a', art: 'books' },
+  { id: 'money', name: 'Money', color: '#3cc7b5', art: 'coins' },
+  { id: 'people', name: 'People', color: '#c58cff', art: 'handshake' },
+  { id: 'fun', name: 'Fun', color: '#ff8a3d', art: 'game' },
+  { id: 'calm', name: 'Calm', color: '#8e9bff', art: 'leaf' },
+  { id: 'home', name: 'Home', color: '#ff8fa3', art: 'home' },
 ];
 export const areaOf = (id) => AREAS.find(a => a.id === id) || null;
 export const PRI = ['', 'High', 'Urgent'];
@@ -215,7 +215,7 @@ export function habitsToday(s, now, apps) {
 }
 
 // ════════════════════════════════════════ the day log: how each day felt, 1–5
-export const DAY_FACES = ['😞', '😕', '😐', '🙂', '😄'];
+export const DAY_FACES = ['mood-1', 'mood-2', 'mood-3', 'mood-4', 'mood-5'];   // names of the drawings (seventies.js)
 export function rateDay(s, key, score, note = '') {
   const sc = Math.round(+score); if (!(sc >= 1 && sc <= 5) || !/^\d{4}-\d\d-\d\d$/.test(key)) return s;
   return { ...s, dayLog: { ...(s.dayLog || {}), [key]: { key, score: sc, note: String(note || '').slice(0, 200), at: Date.now() } } };
@@ -244,14 +244,14 @@ export function wantedReminders(s, now = new Date()) {
   const want = {};
   for (const t of rec(s.tasks)) {
     if (t.done || !t.remindAt) continue; const d = new Date(t.remindAt); if (isNaN(d) || d < now) continue;
-    want[`task:${t.id}`] = { title: `⏰ ${t.title}`, start: d, end: new Date(d.getTime() + 15 * 60000), desc: 'Task reminder from Citrus', sig: `${t.remindAt}|${t.title}`, window: [addDays(d, -1), addDays(d, 1)] };
+    want[`task:${t.id}`] = { title: t.title, start: d, end: new Date(d.getTime() + 15 * 60000), desc: 'Task reminder from Citrus', sig: `${t.remindAt}|${t.title}`, window: [addDays(d, -1), addDays(d, 1)] };
   }
   for (const hb of activeHabits(s)) {
     if (!/^\d\d:\d\d$/.test(hb.remindTime || '')) continue; const [hh, mm] = hb.remindTime.split(':').map(Number), f = hb.freq || {};
     const days = f.type === 'days' && (f.days || []).length ? f.days : [0, 1, 2, 3, 4, 5, 6];
     let d = new Date(now); d.setHours(hh, mm, 0, 0); if (d < now) d = addDays(d, 1); for (let i = 0; i < 8 && !days.includes(d.getDay()); i++) d = addDays(d, 1);
     const rule = days.length === 7 ? 'RRULE:FREQ=DAILY' : `RRULE:FREQ=WEEKLY;BYDAY=${days.map(x => RR_DAYS[x]).join(',')}`;
-    want[`habit:${hb.id}`] = { title: `${hb.emoji || '●'} ${hb.name}`, start: d, end: new Date(d.getTime() + 10 * 60000), desc: 'Habit reminder from Citrus', sig: `${hb.remindTime}|${hb.name}|${days.join('')}`, recurrence: [rule], window: [addDays(d, -1), addDays(d, 8)] };
+    want[`habit:${hb.id}`] = { title: hb.name, start: d, end: new Date(d.getTime() + 10 * 60000), desc: 'Habit reminder from Citrus', sig: `${hb.remindTime}|${hb.name}|${days.join('')}`, recurrence: [rule], window: [addDays(d, -1), addDays(d, 8)] };
   }
   return want;
 }

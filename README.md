@@ -25,6 +25,15 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.6.0 (23/12/2026)
+- **Your day** (`js/dayplan.js`, `js/ui-day.js`): when to get up, eat, leave, rest and sleep around the shift, overtime and tomorrow; learning first on a day off, a quiet ten minutes on a shift, training only on a day with room. Lighter after a night, four working days or a bad day; the owner's own choice for a day wins (`days` in `citrus-more.json`). Learning blocks carry `cal: false` and never reach a calendar; the rest only when kept.
+- **Start the day / Close the day**: two short sheets opened by hand (`?do=morning`, `?do=night`).
+- **Plan** is one line per day that opens into the whole day; no targets that scold.
+- **Seventies print** (`js/seventies.js`, `art()` in `js/icons.js`): no emoji on any screen. Emojis saved in the data stay and are shown through the map.
+- **Whole releases only** (`sw.js`, `js/updates.js`, from Sudachi): the app starts from the device; a release takes over when every file matches its sum. `sh scripts-bump.sh x.y.z` after the last edit, always.
+- A fault in one card no longer empties the screen; a goal without an app and without a colour did that in 3.5.0.
+- `test/day.mjs`, `test/update.cjs`, more in `test/box-ui.cjs`.
+
 ## 3.5.0 (23/12/2026)
 - **One box** (`js/ui-box.js`): type a line, see what was understood, save. `js/parse.js` splits and understands it (rules on the device, no AI), `js/outbox.js` hands each part to its app (`outbox.json`, the family's hand-over contract 1; an app that does not say it takes a thing is never sent one). Opened by the bar on Today, the round button, `/` or `c`, `?do=box&text=`, or by sharing something to Citrus.
 - **One search** in the same box (`js/find.js`): names from five apps' data, your pages, notes, tasks, shifts and the rota. Kept on the device, read again only when an app's file changed. Dragonfruit is never read; no phone numbers.

@@ -12,7 +12,7 @@ The hub of the owner's family of apps: Today (a 24-hour dial round the shift, an
 - `store.js`: Citrus's own state, merge, defaults. `planner.js`: suggestions. `shifts.js`: Opus's file made into days. `status.js`: reading and cleaning what each app publishes. `inbox.js`: things sent to act on. `insights.js`: numbers per day and week. `year.js`: the year page.
 - `calendar.js`, `dates.js`, `notify.js`: the "Citrus" calendar, the apps' deadlines on it, notifications.
 - `organise.js`: keeps the apps' Drive folders in order. `registry.js`: every app with its id, name, address and folder. `backup.js`: the one backup. `planjson.js`: what the other apps read from Citrus.
-- `ui-box.js` (the one box and its search), `parse.js` (understanding a line), `outbox.js` (the way to the other apps), `find.js` (the search list), `more.js` (the second synced file), `cards.js` (fold, order, hide), `hold.js`, `hint.js` (the "?"), `icons.js` (every small drawing), `places.js`.
+- `ui-box.js` (the one box and its search), `parse.js` (understanding a line), `outbox.js` (the way to the other apps), `find.js` (the search list), `more.js` (the second synced file), `dayplan.js` and `ui-day.js` (the day around the shift, the two short sheets), `updates.js` (a new release takes over whole), `seventies.js` (the drawn art, never edited here), `cards.js` (fold, order, hide), `hold.js`, `hint.js` (the "?"), `icons.js` (every small drawing), `places.js`.
 - `mind/`: Mind's own store (`store.js`), rules (`mind.js`, `journal.js`, `notes.js`) and screens (`*-ui.js`). `mind-sync.js` ties it to Drive. `mind/roster.js` reads shifts for Mind, `mind/feed.js` the notes of the other apps, `mind/people.js` small facts about people.
 
 ## 3. Run, test, release
@@ -25,12 +25,14 @@ TZ=Asia/Riyadh node test/backup.mjs     # the one backup and the year page
 TZ=Asia/Riyadh node test/e2e.cjs        # the whole app against an imitated Google; needs Playwright (NODE_PATH to its folder)
 TZ=Asia/Riyadh node test/box.mjs        # what a typed line means, the hand-over, the search
 TZ=Asia/Riyadh node test/box-ui.cjs     # box, search and cards in a browser; needs Playwright
+TZ=Asia/Riyadh node test/day.mjs        # the day around the shift
+node test/update.cjs                    # a release while files are mixed: never empty, nothing lost; needs Playwright
 node test/places.mjs                    # names of places, the question of the day, good news only
 node test/signin.mjs                    # signing in, installed app and tab, with a Google that says no
 node test/late.mjs                      # opened while a new version is being put online
 TZ=Asia/Riyadh node test/family.mjs     # each app's restore from the one backup, in a browser; needs the other repos beside this one
 ```
-Release: list any new file in `docs/sw.js`, raise the version in BOTH `docs/js/version.js` and `docs/sw.js`, run the tests, push `main`. Cloudflare Workers Builds deploys every push; the latest commit on GitHub shows a "Workers Builds" check. An open app offers the new version itself.
+Release: after the last edit run `sh scripts-bump.sh x.y.z` (writes the version and the sum of every file into `docs/sw.js`; without it no device ever takes the release), run the tests, push `main`. Cloudflare Workers Builds deploys every push; the latest commit on GitHub shows a "Workers Builds" check. An open app takes the new version by itself when nothing is open or being typed.
 Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` and push.
 
 ## 4. Data
@@ -51,7 +53,7 @@ Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` 
 
 ## 6. Known traps
 - **Two version numbers.** Raise only one and devices keep the old files, or reload in a loop.
-- **A new file that is not listed in `sw.js`** works online and breaks the app offline.
+- **Any edit after `scripts-bump.sh`** leaves a sum that does not match: the release is never accepted. Run it again as the very last step.
 - **Never `prompt=none` on a tap.** An installed app signs in on the whole page; a silent question that Google answers with "interaction_required" looks like a dead button (3.4.3). Silent questions belong in `quiet.js` only.
 - Everything read from Drive is outside input: `status.js`, `shifts.js` and `feed.js` clean and cut it. Do not use raw files in a screen.
 - **Merges must not depend on order.** Always change state through `ST.put`, `ST.remove`, `ST.withSetting`, which stamp `u`; an unstamped change loses against another device.

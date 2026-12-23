@@ -35,7 +35,7 @@ const openers = new WeakMap();
 export function sheet(content) {
   const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   const bg = h('div', { class: 'sheet-bg', onClick: (e) => { if (e.target === bg) closeMindSheet(); } });
-  const x = h('button', { class: 'sheet-x', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)', onClick: () => { if (topSheet() === bg) closeMindSheet(); else close(); } }, '✕');
+  const x = h('button', { class: 'sheet-x', type: 'button', 'aria-label': 'Close', title: 'Close (Esc)', onClick: () => { if (topSheet() === bg) closeMindSheet(); else close(); } }, ico('close', 20));
   const box = h('div', { class: 'msheet', role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, h('div', { class: 'handle' }), x, ...[content].flat());
   const t = box.querySelector('h2'); if (t) { t.id ||= 'sh-' + uid(); box.setAttribute('aria-labelledby', t.id); } else box.setAttribute('aria-label', 'Details');
   box.addEventListener('input', (e) => { if (e.target.matches?.('textarea:not([data-nodirty]), input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=search]):not([type=file]):not([data-nodirty])')) bg.dataset.dirty = '1'; });
@@ -142,7 +142,7 @@ function lockCard() {
   const pin = h('input', { type: 'password', placeholder: on ? 'New PIN or passphrase' : 'PIN or passphrase (4+ characters)', autocomplete: 'new-password', 'aria-label': 'New PIN', 'data-nodirty': '1' });
   const pin2 = h('input', { type: 'password', placeholder: 'Once more', autocomplete: 'new-password', 'aria-label': 'Repeat the PIN', 'data-nodirty': '1' });
   const setIt = async () => { if (pin.value !== pin2.value) return toast('The two do not match', 'err'); try { await LK.setPin(pin.value, st?.after ?? 5); toast(on ? 'PIN changed' : 'The journal is locked on this device', 'ok'); ctx.render(); } catch (e) { toast(e.message, 'err'); } };
-  return h('div', { class: 'card' }, h('div', { class: 'title' }, '🔒 Journal lock'),
+  return h('div', { class: 'card' }, h('div', { class: 'title' }, 'Journal lock'),
     h('div', { class: 'small muted' }, 'An optional PIN in front of the journal only, on this device. Notes, tasks, habits and the rest of Citrus stay open. A privacy screen, not encryption: forget the PIN and “Turn off” clears it (your entries are safe).'),
     on && !open ? h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('span', { class: 'small grow' }, 'Unlock the journal to change these.'),
       h('button', { class: 'btn sm ghost', type: 'button', onClick: () => { if (confirm('Turn the lock off on this device without the PIN? Your entries stay as they are.')) { LK.turnOff(); ctx.render(); } } }, 'Forgot the PIN: turn off'))
@@ -158,23 +158,23 @@ function moreCard() {
     h('div', { class: 'row wrap', style: { margin: '6px 0' } }, h('span', { class: 'small grow' }, 'Dictation language'), voice),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       h('button', { class: 'btn sm', type: 'button', onClick: () => importAgain() }, s.migrated && s.migrated.from === 'citrus' ? 'Bring over again from the old Citrus' : 'Bring over from the old Citrus'),
-      h('button', { class: 'btn sm ghost', type: 'button', onClick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([MS.exportJSON()], { type: 'application/json' })), download: `citrus-mind-${keyOf(new Date())}.json` }); document.body.append(a); a.click(); setTimeout(() => a.remove(), 1000); } }, '⬇ Mind backup')),
+      h('button', { class: 'btn sm ghost', type: 'button', onClick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([MS.exportJSON()], { type: 'application/json' })), download: `citrus-mind-${keyOf(new Date())}.json` }); document.body.append(a); a.click(); setTimeout(() => a.remove(), 1000); } }, 'Save Mind as a file')),
     h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Mind is saved on this device at once and on Drive in your Citrus folder (mind-state.json). Journal words and note bodies never leave that file; the facts you keep about people also go to people-facts.json beside it, for Sudachi and Opus. The backup holds your own pages; notes from other apps are in those apps’ backups (Export can include them).'));
 }
 
 /** The Mind tab: a part picker, then Bergamot's own screen for that part. */
 export function renderMind({ compact = false } = {}) {
   const s = S(), b = M.taskBuckets(s, new Date()), td = M.habitsToday(s, new Date(), ctx.apps());
-  const badge = { journal: J.wroteOn(s, keyOf(new Date())) ? '✓' : '', notes: '', tasks: b.overdue.length ? String(b.overdue.length) : '', habits: td.pending.length ? String(td.pending.length) : '' };
+  const badge = { journal: J.wroteOn(s, keyOf(new Date())) ? 'done' : '', notes: '', tasks: b.overdue.length ? String(b.overdue.length) : '', habits: td.pending.length ? String(td.pending.length) : '' };
   const picker = h('div', { class: 'row wrap mind-top' },
-    h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Mind' }, PARTS.map(([id, l]) => h('button', { type: 'button', role: 'tab', class: mv.part === id ? 'on' : '', 'aria-selected': String(mv.part === id), onClick: () => { setPart(id); ctx.render(); } }, l, badge[id] ? h('span', { class: 'mbadge' }, badge[id]) : null))),
+    h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Mind' }, PARTS.map(([id, l]) => h('button', { type: 'button', role: 'tab', class: mv.part === id ? 'on' : '', 'aria-selected': String(mv.part === id), onClick: () => { setPart(id); ctx.render(); } }, l, badge[id] ? h('span', { class: 'mbadge' }, badge[id] === 'done' ? ico('check', 14) : badge[id]) : null))),
     h('span', { class: 'grow' }),
     h('button', { class: 'btn sm ghost', type: 'button', title: 'Search (/)', 'aria-label': 'Search', onClick: () => openBox() }, ico('search', 18)),
     mv.part === 'journal' ? null : h('button', { class: 'btn sm primary', type: 'button', title: 'Write (w)', onClick: () => JU.writeSheet('journal', { fresh: true }) }, 'Write'));
   let body;
   try { body = M.isEmpty(s) && mv.part === 'journal' && !compact ? [...TU.guide(), JU.renderJournal()] : { journal: JU.renderJournal, notes: NU.renderNotes, tasks: KU.renderTasks, habits: KU.renderHabits }[mv.part](); }
   catch (e) { console.error(e); body = [h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This part hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another part or sync.'), h('div', { class: 'tiny dim' }, String(e?.message || e).slice(0, 160)))]; }
-  const more = !compact && mv.part === 'journal' ? h('details', { class: 'mind-more', open: LK.isOn() && !LK.isOpen() ? true : null }, h('summary', {}, `🔒 Journal lock and Mind settings${LK.isOn() ? ' · lock on' : ''}`), lockCard(), moreCard()) : null;
+  const more = !compact && mv.part === 'journal' ? h('details', { class: 'mind-more', open: LK.isOn() && !LK.isOpen() ? true : null }, h('summary', {}, `Journal lock and Mind settings${LK.isOn() ? ' · lock on' : ''}`), lockCard(), moreCard()) : null;
   const nodes = [importCard(), picker, body, more].flat(Infinity).filter(Boolean);
   for (const n of nodes) for (const t of n.matches?.('.pg-head') ? [n] : n.querySelectorAll?.('.pg-head') || []) t.querySelector('h1')?.remove();   // the part picker already names the page
   return h('div', { class: 'mind' }, ...nodes);
@@ -195,6 +195,13 @@ export function todayCards(now = new Date()) {
   const pins = safe(TU.pinnedCard); if (pins) out.push({ id: 'pinned', name: 'Pinned notes', el: h('div', { class: 'mind' }, pins), score: 22 });
   return out;
 }
+// for the short sheets at the start and end of a day (ui-day.js)
+export const dueToday = (now) => { const b = M.taskBuckets(S(), now); return [...b.overdue, ...b.today]; };
+export const tickTask = (id) => MS.update((s) => M.setTaskDone(s, id, true));
+export const dayFelt = (k) => S().dayLog?.[k] || null;
+export const feel = (k, score, note = '') => MS.update((s) => (score ? M.rateDay(s, k, score, note) : M.clearDay(s, k)));
+export const faces = (value, onPick) => TU.faceRow(value, onPick);
+export const writeToday = () => { setPart('journal'); ctx.go('journal'); JU.writeSheet('journal', { fresh: true }); };
 /** For Plan › Aims: what points at each aim (tasks open/done, habits, journal entries, notes). */
 export const linksByAim = () => M.goalLinks(S());
 /** Take a Claude inbox item (task or note) into Mind. → 'task' | 'note' | ''. */

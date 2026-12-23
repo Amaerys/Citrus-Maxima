@@ -124,10 +124,10 @@ async function google(route) {
   await page.screenshot({ path: `${SHOTS}/phone-today.png`, fullPage: true });
   // plan: accept all
   await page.keyboard.press('2'); await page.waitForTimeout(300);
-  const sugBefore = await page.locator('.blk.sug').count(); ok(sugBefore > 0, `suggestions shown (${sugBefore})`);
+  const sugBefore = await page.evaluate(async () => (await import('./js/sync.js')).suggestions(7).list.length); ok(await page.locator('.pd').count() === 7, 'a line per day'); ok(sugBefore > 0, `suggestions shown (${sugBefore})`);
   await page.screenshot({ path: `${SHOTS}/phone-plan.png`, fullPage: true });
-  const acc = page.locator('.week button', { hasText: /^Accept \d+/ }); ok(await acc.count() === 1, 'accept all on week');
-  await acc.first().click(); await page.waitForTimeout(300);
+  const acc = page.locator('.week button', { hasText: /^Keep the whole plan/ }); ok(await acc.count() === 1, 'keep all on week');
+  await acc.first().click(); await page.locator('.scrim button', { hasText: /^Keep$/ }).click(); await page.waitForTimeout(300);
   const blocks = await page.evaluate(() => Object.values(window.__citrus.rt.s.blocks).filter((b) => b.status === 'accepted').length); ok(blocks >= sugBefore - 2, `blocks accepted (${blocks})`);
   await page.evaluate(() => window.__citrus.rt.lastSync = 0); await page.keyboard.press('r');
   await page.waitForFunction(() => !window.__citrus.rt.syncing, null, { timeout: 20000 }); await page.waitForTimeout(500);
@@ -196,7 +196,7 @@ async function google(route) {
   ok(JSON.parse(Object.values(files).find((f) => f.name === 'mind-state.json').content).tasks && Object.values(JSON.parse(Object.values(files).find((f) => f.name === 'mind-state.json').content).tasks).some((t) => t.title === 'Call the bank'), 'Mind changes reach Drive');
   ok(!Object.values(files).some((f) => f.name === 'plan.json' && /new Mind tab/.test(f.content)), 'journal words never go into plan.json');
   // goals sheet opens and closes
-  await page.keyboard.press('2'); await page.locator('button', { hasText: 'Edit goals' }).click(); ok(await page.locator('.sheet').count() === 1, 'goals sheet'); await page.keyboard.press('Escape'); ok(await page.locator('.sheet').count() === 0, 'sheet closes on Esc');
+  await page.keyboard.press('2'); await page.locator('button', { hasText: /^Goals$/ }).click(); ok(await page.locator('.sheet').count() === 1, 'goals sheet'); await page.keyboard.press('Escape'); ok(await page.locator('.sheet').count() === 0, 'sheet closes on Esc');
   // aims
   await page.locator('.seg button', { hasText: 'Aims' }).click(); await page.locator('button', { hasText: '+ Aim' }).click();
   await page.locator('.sheet input').first().fill('Pass USMLE Step 1'); await page.locator('.sheet textarea').fill('Finish First Aid\n✓ Book exam'); await page.locator('.sheet button', { hasText: 'Save' }).click();

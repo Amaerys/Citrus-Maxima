@@ -1,4 +1,5 @@
 // Mind visuals: small SVG builders. No libraries; animation is CSS only (transform/opacity/stroke-dashoffset), see .mind-* in app.css.
+import { ico, art } from '../icons.js';
 const NS = 'http://www.w3.org/2000/svg';
 export function svg(tag, attrs = {}, ...kids) {
   const e = document.createElementNS(NS, tag);
@@ -111,7 +112,7 @@ export function tree(areas, { onPick, score = null, size = 360, selected = '' } 
     g.append(svg('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: rad + 6, fill: a.color, opacity: (0.06 + (a.heat || 0) * 0.2).toFixed(2), class: 'm-halo' }));
     g.append(svg('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: rad, fill: 'var(--card)', stroke: a.color, 'stroke-width': 1.6 }));
     if (a.score != null) { const rr = rad - 3, cc = 2 * Math.PI * rr; g.append(svg('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: rr, fill: 'none', stroke: a.color, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': `${cc * a.score} ${cc}`, transform: `rotate(-90 ${p.x.toFixed(1)} ${p.y.toFixed(1)})`, opacity: .9 })); }
-    const e = svg('text', { x: p.x.toFixed(1), y: (p.y + 1).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'middle', class: 'm-node-e' }); e.textContent = a.emoji; g.append(e);
+    const e = art(a.art, 18); e.setAttribute('x', (p.x - 9).toFixed(1)); e.setAttribute('y', (p.y - 9).toFixed(1)); e.classList.add('m-node-e'); g.append(e);
     const nm = svg('text', { x: p.x.toFixed(1), y: (p.y + rad + 11).toFixed(1), 'text-anchor': 'middle', class: 'm-node-n' }); nm.textContent = a.name; g.append(nm);
     if (onPick) { g.addEventListener('click', () => onPick(a.id)); g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPick(a.id); } }); }
     gN.append(g);

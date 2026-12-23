@@ -15,7 +15,7 @@ export function yearCard(now = new Date()) {
   const nav = [h('button', { type: 'button', class: 'btn ghost icon', 'aria-label': `See ${year - 1}`, disabled: year <= now.getFullYear() - 1 ? true : null, onClick: go(year - 1) }, '‹'), h('button', { type: 'button', class: 'btn ghost icon', 'aria-label': `See ${year + 1}`, disabled: year >= now.getFullYear() + 1 ? true : null, onClick: go(year + 1) }, '›')];
   const row = (r) => h('button', { type: 'button', class: `yr-row ${r.state}`, 'aria-label': `${r.name}: ${Y.lines(r).map((l) => l.text).join('; ') || (r.state === 'ahead' ? 'still ahead' : 'nothing logged')}${r.marks.length ? `. ${r.marks.map((m) => m.title).join(', ')}` : ''}`, onClick: () => monthSheet(r, y.year) },
     h('span', { class: 'yr-m' }, r.name.slice(0, 3)), ...Y.COLS.map((c) => h('span', { class: 'yr-c', 'aria-hidden': 'true' }, h('i', { style: { background: color(c), opacity: r.v[c.id] ? String(0.14 + 0.62 * (r.v[c.id] / y.max[c.id])) : '0' } }), h('b', {}, Y.short(c, r.v[c.id])))),
-    r.marks.length ? h('span', { class: 'yr-mark' }, `${r.marks.every((m) => m.done) ? '✓' : '◆'} ${r.marks.map((m) => m.title).join(' · ')}`) : null);
+    r.marks.length ? h('span', { class: 'yr-mark' }, r.marks.map((m) => m.title).join(' · ')) : null);
   const skip = Math.max(0, y.rows.findIndex((r) => r.state !== 'past' || Y.lines(r).length || r.marks.length)), rows = skip > 2 ? y.rows.slice(skip) : y.rows;   // the months before your apps existed take one line
   return card({ class: 'yr' }, title(`Your ${year}`, ...nav),
     h('div', { class: 'yr-head', 'aria-hidden': 'true' }, h('span', {}), ...Y.COLS.map((c) => h('span', {}, c.label))), rows.length < 12 ? h('p', { class: 'tiny dim yr-before' }, `January to ${y.rows[skip - 1].name}: nothing logged`) : null, ...rows.map(row),
@@ -27,7 +27,7 @@ function monthSheet(r, year) {
   close = sheet(`${r.name} ${year}`, [
     ...l.map((x) => h('button', { type: 'button', class: 'yr-line', onClick: () => { close(); openApp(x.app); } }, h('i', { style: { background: byId(x.app)?.color || '' } }), h('span', { class: 'grow' }, x.text), h('span', { class: 'tiny dim' }, byId(x.app)?.name || ''))),
     l.length ? null : h('p', { class: 'small dim' }, r.state === 'ahead' ? 'Still ahead.' : 'Nothing logged this month.'),
-    r.marks.length ? h('div', { class: 'sub-h' }, 'Your aims') : null, ...r.marks.map((m) => h('p', { class: 'small' }, `${m.done ? '✓' : '◆'} ${m.title}`)),
+    r.marks.length ? h('div', { class: 'sub-h' }, 'Your aims') : null, ...r.marks.map((m) => h('p', { class: 'small' }, `${m.title}${m.done ? ', done' : ''}`)),
     r.dates.length ? h('div', { class: 'sub-h' }, 'Dates') : null, ...r.dates.slice(0, 12).map((d) => h('p', { class: 'small' }, h('b', {}, dm(d.date)), ` ${d.title}`)),
     h('div', { class: 'row acts' }, btn('Close', () => close(), 'ghost'))]);
 }

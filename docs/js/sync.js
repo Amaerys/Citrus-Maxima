@@ -12,7 +12,8 @@ import * as PJ from './planjson.js';
 import { organise } from './organise.js';
 import { familyApps } from './registry.js';
 import { plan } from './planner.js';
-import { addDays, startOfDay } from './util.js';
+import { frame } from './dayplan.js';
+import { addDays, startOfDay, fromKey, keyOf } from './util.js';
 import * as MSY from './mind-sync.js';
 import * as BK from './backup.js';
 import { VERSION } from './version.js';
@@ -62,11 +63,17 @@ export function updateMore(fn, { quiet = false } = {}) {
 }
 try { if (localStorage.getItem('citrus.dirty')) rt.dirty = true; if (localStorage.getItem('citrus.more.dirty')) rt.moreDirty = true; } catch {}
 export function setCache(k, v) { rt[k] = v; ST.cacheSet(k, v); }
+/** One day's frame: shift, way, food, rest and sleep, with what you chose for that day and how the last one felt. */
+export function dayFrame(k) {
+  const set = { wake: ST.setting(rt.s, 'wake'), sleep: ST.setting(rt.s, 'sleep'), postNightWake: ST.setting(rt.s, 'postNightWake'), buffer: ST.setting(rt.s, 'buffer') ?? 45 }, z = rt.statuses.zest, on = z?.updatedAt ? keyOf(new Date(z.updatedAt)) : '';
+  const m = z?.extra?.meals || {}, meals = on === k ? m.today : on && keyOf(addDays(fromKey(on), 1)) === k ? m.tomorrow : [], prev = keyOf(addDays(fromKey(k), -1));
+  return frame(model(), k, set, { meals: Array.isArray(meals) ? meals : [], mode: MO.get(rt.more, 'days', k)?.m || '', feel: { [prev]: MS.get()?.dayLog?.[prev]?.score } });
+}
 /** The plan suggestions for the visible days, from the current state. */
 export function suggestions(days, from = new Date()) {
   const asks = Object.values(rt.statuses).flatMap((st) => (SS.isStale(st) ? [] : st.asks || []).map((a) => ({ ...a, app: st.app })));
   try { asks.push(...M.asks(MS.get(), from, days).map((a) => ({ ...a, app: 'mind' }))); } catch (e) { console.warn('mind asks', e); }   // tasks with an estimate, habits with minutes
-  return plan({ s: rt.s, model: model(), events: rt.events, asks, from, days, now: new Date() });
+  return plan({ s: rt.s, model: model(), events: rt.events, asks, from, days, now: new Date(), frame: dayFrame, skip: (k, what) => !!MO.get(rt.more, 'days', k)?.skip?.[what] });
 }
 
 async function readStatus(app) {

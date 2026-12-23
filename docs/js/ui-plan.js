@@ -1,5 +1,5 @@
-// Plan: the week (each goal's done / accepted / suggested against its target, then a card per day with your shift, events,
-// accepted blocks and suggestions to accept), Aims with milestones, and the Year's resolutions. Nothing is planned until you accept.
+// Plan: the week (your goals in one bar each, then one line per day that opens into the whole day, ui-day.js), Aims with milestones, and
+// the Year. Everything is a suggestion until you keep it.
 import { yearCard } from './ui-year.js';
 import { h, keyOf, addDays, fromKey, hm, fmtDur, DAY_NAMES, DAY_SHORT, dm, uid, toast, toMin } from './util.js';
 import { rt, update, model, suggestions } from './sync.js';
@@ -10,68 +10,51 @@ import { germanWeek } from './insights.js';
 import { aimProgress } from './planjson.js';
 import { familyApps } from './registry.js';
 import { card, title, btn, chip, bar, sheet, field, input, select, seg } from './ui.js';
-import { colorOf, acceptBlock, acrossCard, reviewsCard } from './ui-today.js';
+import { colorOf, acrossCard, reviewsCard } from './ui-today.js';
+import { dayList, line, modeSeg, keep, toCalendar } from './ui-day.js';
+import { hint } from './hint.js';
+import { ico } from './icons.js';
+import * as PL from './places.js';
 import { linksByAim } from './ui-mind.js';
 
-const ui = { seg: 'week', days: (() => { try { return +localStorage.getItem('citrus.planDays') || 0; } catch { return 0; } })() };
+const ui = { seg: 'week', days: 7, open: null };
+const redraw = () => document.dispatchEvent(new Event('citrus:render'));
 const AREAS = [['study', 'Study'], ['fitness', 'Fitness'], ['social', 'Social'], ['rest', 'Rest'], ['habit', 'Habit'], ['other', 'Other']];
 
 function weekCard(sugList, now) {
-  const goals = ST.live(rt.s, 'goals').sort((a, b) => b.hoursPerWeek - a.hoursPerWeek);
-  const ws = weekStart(now), we = addDays(ws, 6);
-  const rows = goals.map((g) => {
+  const goals = ST.live(rt.s, 'goals').sort((a, b) => b.hoursPerWeek - a.hoursPerWeek), ws = weekStart(now), m = model(); let shifts = 0, work = 0;
+  const rows = goals.filter((g) => !g.paused).map((g) => {
     const w = goalWeek(rt.s, g, sugList, now), c = g.color || ST.AREA_COLOR[g.area];
     // German is counted from what you really did (Yuzu's minutes, German films and books), not from what was planned
     const real = /german|deutsch/i.test(g.name) ? germanWeek(rt.s, keyOf(ws)) : null; if (real) w.done = Math.max(w.done, real.total);
-    return h('div', { class: `gl ${g.paused ? 'paused' : ''}`, style: { '--c': c } }, h('span', { class: 'dot' }), h('span', { class: 'n' }, g.name),
-      bar([{ v: w.done, cls: 'd' }, { v: w.acc, cls: 'a' }, { v: w.sugg, cls: 's' }], w.target),
-      h('span', { class: 'm' }, g.paused ? 'paused' : `${fmtDur(w.done + w.acc)}${w.sugg ? ` +${fmtDur(w.sugg)}` : ''} / ${fmtDur(w.target)}`),
-      real?.total ? h('span', { class: 'gl-real tiny dim' }, [real.cards ? `cards ${fmtDur(real.cards)}` : '', real.media ? `German films, shows, books ${fmtDur(real.media)}` : ''].filter(Boolean).join(' · ')) : null);
+    const planned = w.acc + w.sugg, words = [w.done ? `${fmtDur(w.done)} done` : '', planned ? `${fmtDur(planned)} ${w.done ? 'more ' : ''}in the plan` : ''].filter(Boolean).join(', ');
+    return h('div', { class: 'gl', style: { '--c': c } }, h('span', { class: 'n' }, g.name), h('span', { class: 'm' }, words || 'nothing yet'), bar([{ v: w.done, cls: 'd' }, { v: w.acc, cls: 'a' }, { v: w.sugg, cls: 's' }], w.target));
   });
-  const m = model(); let work = 0, off = 0;
-  for (let i = 0; i < 7; i++) { const d = SH.dayOf(m, keyOf(addDays(ws, i))); if (d.kind === 'work' && d.start != null) work += d.end - d.start; else if (d.kind === 'off' || d.kind === 'leave') off++; }
-  return card({ class: 'week' }, title(`This week · ${dm(keyOf(ws))}–${dm(keyOf(we))}`, work ? chip(`work ${fmtDur(work)}`, work > 48 * 60 ? 'bad' : 'soft') : null, off ? chip(`${off} off`, 'soft') : null),
-    ...rows, h('div', { class: 'key tiny dim' }, h('i', { class: 'd' }), 'done', h('i', { class: 'a' }), 'accepted', h('i', { class: 's' }), 'suggested'),
-    h('div', { class: 'row wrap acts' }, btn('Edit goals', goalsSheet, 'sm'), h('span', { class: 'grow' }),
-      sugList.length ? btn(`Accept ${sugList.length} in ${ui.days || ST.setting(rt.s, 'planDays')} days`, () => { for (const b of sugList) acceptBlock(b); toast('Accepted: on your plan and calendar'); }, 'sm primary') : chip('All accepted', 'ok')));
+  for (let i = 0; i < 7; i++) { const d = SH.dayOf(m, keyOf(addDays(ws, i))); if (d.kind === 'work') { shifts++; if (d.start != null) work += d.end - d.start; } }
+  return card({ class: 'week' }, title('This week', shifts ? chip(`${shifts} shift${shifts === 1 ? '' : 's'}${work ? `, ${Math.round(work / 60)} h` : ''}`, 'soft') : null, hint('About this week', 'Full colour is done, lighter is planned. German counts what you really did in Yuzu and MyLibrary. The whole bar is the hours you wish for in a week, which you set under Goals. It is a wish, not a limit and not a duty.')),
+    ...rows, h('div', { class: 'row wrap acts' }, btn('Goals', goalsSheet, 'sm'), sugList.length > 1 ? btn('Keep the whole plan', () => { const n = sugList.filter((b) => toCalendar(b)).length, go = () => { const before = rt.s; for (const b of sugList) keep(b); toast('Kept', '', { label: 'Undo', run: () => update(() => before) }); }; const close = sheet('Keep the whole plan?', [h('p', {}, `${sugList.length} things over the next days${n ? `. ${n} of them go on your Citrus calendar; learning stays in here` : ', all inside Citrus'}.`), h('div', { class: 'row acts' }, btn('Keep', () => { close(); go(); }, 'primary'), btn('Not now', () => close(), 'ghost'))]); }, 'sm') : null));
 }
-function ribbon(k, day) {
-  const m = model(), parts = [];
-  for (const b of SH.busy(m, k, { wake: ST.setting(rt.s, 'wake'), sleep: ST.setting(rt.s, 'sleep'), postNightWake: ST.setting(rt.s, 'postNightWake'), buffer: 0 })) parts.push(h('i', { class: `r-${b.kind}`, style: { left: `${b.start / 14.4}%`, width: `${(b.end - b.start) / 14.4}%` } }));
-  for (const e of rt.events[k] || []) parts.push(h('i', { class: 'r-ev', style: { left: `${e.start / 14.4}%`, width: `${(e.end - e.start) / 14.4}%` } }));
-  for (const b of [...ST.live(rt.s, 'blocks').filter((x) => x.date === k && x.status !== 'skipped'), ...(day?.blocks || [])]) parts.push(h('i', { class: `r-bk ${b.status === 'suggested' ? 'sg' : ''}`, style: { left: `${b.start / 14.4}%`, width: `${Math.max(0.6, (b.end - b.start) / 14.4)}%`, background: colorOf(b) } }));
+function ribbon(k, l) {
+  const parts = l.rows.filter((r) => r.kind !== 'eat').map((r) => h('i', { class: `r-${r.kind === 'block' ? `bk ${r.of === 'sug' ? 'sg' : ''}` : r.kind === 'event' ? 'ev' : r.kind === 'leave' ? 'rest' : r.kind === 'shift' && SH.isNight(SH.dayOf(model(), k)) ? 'night' : r.kind}`, style: { left: `${r.start / 14.4}%`, width: `${Math.max(0.8, (Math.min(1440, r.end) - r.start) / 14.4)}%`, background: r.b ? colorOf(r.b) : null } }));
+  parts.unshift(h('i', { class: 'r-sleep', style: { left: 0, width: `${l.fr.wake / 14.4}%` } }));
   if (k === keyOf(new Date())) { const n = new Date(); parts.push(h('b', { class: 'r-now', style: { left: `${(n.getHours() * 60 + n.getMinutes()) / 14.4}%` } })); }
-  return h('div', { class: 'ribbon', 'aria-hidden': 'true' }, ...parts);
+  return h('span', { class: 'ribbon', 'aria-hidden': 'true' }, ...parts);
 }
-function dayCard(k, day, now) {
-  const d = SH.dayOf(model(), k), date = fromKey(k), today = keyOf(now);
-  const acc = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped');
-  const rows = [
-    ...(d.kind === 'work' && d.start != null ? [{ t: d.start, el: h('div', { class: 'blk shift' }, h('span', { class: 't' }, `${hm(d.start)}–${hm(d.end)}`), h('span', { class: 'grow' }, SH.shiftTitle(d), d.with?.length ? h('span', { class: 'tiny dim' }, ` · with ${d.with.join(', ')}`) : null)) }] : []),
-    ...(rt.events[k] || []).map((e) => ({ t: e.start, el: h('div', { class: 'blk ev' }, h('span', { class: 't' }, `${hm(e.start)}–${hm(e.end)}`), h('span', { class: 'grow' }, e.title)) })),
-    ...acc.map((b) => ({ t: b.start, el: h('div', { class: `blk ${b.status}`, style: { '--c': colorOf(b) } }, h('span', { class: 't' }, `${hm(b.start)}–${hm(b.end)}`), h('span', { class: 'grow' }, b.title),
-      b.status === 'done' ? chip('done ✓', 'ok') : k <= today ? btn('Done', () => update((s) => ST.put(s, 'blocks', { ...b, status: 'done' })), 'sm ghost') : null,
-      btn('Move', () => moveSheet(b), 'sm ghost'), h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': `Remove ${b.title}`, onClick: () => update((s) => ST.remove(s, 'blocks', b.id)) }, '✕')) })),
-    ...(day?.blocks || []).map((b) => ({ t: b.start, el: h('div', { class: 'blk sug', style: { '--c': colorOf(b) } }, h('span', { class: 't' }, `${hm(b.start)}–${hm(b.end)}`), h('span', { class: 'grow' }, b.title, b.reason ? h('span', { class: 'tiny dim' }, ` · ${b.reason}`) : null), btn('Accept', () => acceptBlock(b), 'sm')) })),
-  ].sort((a, b) => a.t - b.t).map((r) => r.el);
-  const kindChip = { day: chip(SH.placeOf(d) || 'shift', 'sh'), night: chip(`${SH.placeOf(d) || ''} night`.trim(), 'sh n'), postnight: chip('post-night', 'sh n'), off: chip('off', 'soft'), leave: chip(d.label || 'leave', 'ok'), unknown: chip('no shift info', 'soft') }[day?.kind || 'unknown'];
-  return card({ class: `pday ${k < today ? 'past' : ''}`, id: `pd-${k}` },
-    h('div', { class: 'card-h' }, h('h2', {}, k === today ? `Today · ${DAY_NAMES[date.getDay()]} ${dm(k)}` : k === keyOf(addDays(now, 1)) ? `Tomorrow · ${DAY_NAMES[date.getDay()]} ${dm(k)}` : `${DAY_NAMES[date.getDay()]} ${dm(k)}`), kindChip),
-    day?.note ? h('div', { class: 'tiny dim' }, day.note) : null, ribbon(k, day),
-    rows.length ? h('div', { class: 'blks' }, ...rows) : h('div', { class: 'small dim' }, day?.kind === 'day' || day?.kind === 'night' ? 'Rest around your shift.' : 'Nothing planned.'),
-    h('div', { class: 'row acts' }, btn('+ Add', () => addSheet(k), 'sm ghost')));
-}
-function moveSheet(b) {
-  const s = input({ type: 'time', value: hm(b.start) }), e = input({ type: 'time', value: hm(b.end) }), d = input({ type: 'date', value: b.date });
-  const close = sheet('Move block', [h('p', { class: 'small' }, b.title), field('Day', d), field('Start', s), field('End', e),
-    h('div', { class: 'row acts' }, btn('Save', () => { const st = toMin(s.value), en = toMin(e.value); if (st == null || en == null || en <= st || !d.value) { toast('Check the times'); return; } update((x) => ST.put(x, 'blocks', { ...b, date: d.value, start: st, end: en })); close(); }, 'primary'))]);
+/** One line per day; press it for the whole day. */
+function dayRow(k, day, now) {
+  const l = dayList(k, now, { days: { [k]: day } }), d = SH.dayOf(model(), k), date = fromKey(k), today = k === keyOf(now), on = ui.open === k || (ui.open === null && today), things = l.rows.filter((r) => r.b || r.kind === 'event');
+  const what = d.kind === 'work' ? `${SH.shiftTitle(d)}${d.start != null ? ` ${hm(d.start)} to ${hm(d.end)}` : ''}` : d.kind === 'leave' ? d.label || 'Leave' : d.kind === 'off' ? (SH.tailEnd(model(), k) ? 'Off, after a night' : 'Day off') : 'Not in your rota yet';
+  return h('div', { class: `pd ${on ? 'on' : ''}`, id: `pd-${k}` },
+    h('button', { type: 'button', class: 'pd-row', 'aria-expanded': String(on), onClick: () => { ui.open = on ? '' : k; redraw(); } }, h('span', { class: 'pd-d' }, h('b', {}, today ? 'Today' : DAY_SHORT[date.getDay()]), h('span', { class: 'tiny dim' }, dm(k))),
+      h('span', { class: 'grow' }, h('span', { class: 'pd-w' }, d.kind === 'work' ? PL.placeIcon(d, 18) : null, what), h('span', { class: 'pd-t' }, on ? '' : things.slice(0, 3).map((r) => r.title).join(' · ')), ribbon(k, l)), ico(on ? 'up' : 'down', 18)),
+    on ? h('div', { class: 'pd-more' }, ...l.rows.map((r) => line(r, k, now)), modeSeg(k, l.fr), h('div', { class: 'row acts' }, btn('Add something', () => addSheet(k), 'sm ghost'))) : null);
 }
 function addSheet(k) {
   const goals = ST.live(rt.s, 'goals');
   const t = input({ placeholder: 'What', maxlength: 60 }), s = input({ type: 'time', value: '18:00' }), e = input({ type: 'time', value: '19:00' });
   let goalId = ''; const g = select([['', 'No goal'], ...goals.map((x) => [x.id, x.name])], '', (v) => { goalId = v; if (!t.value) t.value = goals.find((x) => x.id === v)?.name || ''; });
-  const close = sheet(`Add to ${dm(k)}`, [field('Title', t), field('Goal', g), field('Start', s), field('End', e),
-    h('div', { class: 'row acts' }, btn('Add', () => { const st = toMin(s.value), en = toMin(e.value); if (!t.value.trim() || st == null || en == null || en <= st) { toast('Add a title and times'); return; } const gg = goals.find((x) => x.id === goalId); update((x) => ST.put(x, 'blocks', { id: `b-${uid()}`, date: k, start: st, end: en, title: t.value.trim().slice(0, 60), goalId, app: gg?.app || '', status: 'accepted' })); close(); }, 'primary'))]);
+  const close = sheet(`Add to ${DAY_NAMES[fromKey(k).getDay()]} ${dm(k)}`, [field('What', t), field('Goal', g), h('div', { class: 'grid2' }, field('From', s), field('To', e)),
+    h('div', { class: 'row acts' }, btn('Add', () => { const st = toMin(s.value), en = toMin(e.value); if (!t.value.trim() || st == null || en == null || en <= st) { toast('Add what it is, and the times'); return; } const gg = goals.find((x) => x.id === goalId); keep({ id: `s-${uid()}`, date: k, start: st, end: en, title: t.value.trim().slice(0, 60), goalId, app: gg?.app || '' }); close(); }, 'primary'))]);
 }
 export function goalsSheet() {
   const body = h('div', { class: 'goals-ed' });
@@ -98,7 +81,7 @@ const plur = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function linkLine(l) {
   if (!l) return null;
   const bits = [l.tasks ? `${l.done}/${l.tasks} tasks done${l.doneWeek ? ` (${l.doneWeek} this week)` : ''}` : '', l.habits ? plur(l.habits, 'habit') : '', l.entries ? plur(l.entries, 'journal page') : '', l.notes ? plur(l.notes, 'note') : ''].filter(Boolean);
-  return bits.length ? h('div', { class: 'tiny dim aim-links' }, '🫖 ', bits.join(' · ')) : null;
+  return bits.length ? h('div', { class: 'tiny dim aim-links' }, bits.join(' · ')) : null;
 }
 function aimsView() {
   const links = linksByAim();
@@ -129,14 +112,13 @@ function yearView(now) {
   t.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
   const done = list.filter((r) => r.done).length;
   return [card({}, title(`${y} · ${done}/${list.length} done`),
-    ...list.map((r) => h('label', { class: `res ${r.done ? 'done' : ''}` }, h('input', { type: 'checkbox', checked: r.done ? true : null, onChange: (e) => update((s) => ST.put(s, 'resolutions', { ...r, done: e.target.checked })) }), h('span', { class: 'grow' }, r.title), h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': `Delete ${r.title}`, onClick: () => update((s) => ST.remove(s, 'resolutions', r.id)) }, '✕'))),
+    ...list.map((r) => h('label', { class: `res ${r.done ? 'done' : ''}` }, h('input', { type: 'checkbox', checked: r.done ? true : null, onChange: (e) => update((s) => ST.put(s, 'resolutions', { ...r, done: e.target.checked })) }), h('span', { class: 'grow' }, r.title), h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': `Delete ${r.title}`, onClick: () => update((s) => ST.remove(s, 'resolutions', r.id)) }, ico('close', 16)))),
     h('div', { class: 'row' }, t, btn('Add', add, 'sm')))];
 }
 export function renderPlan(now = new Date(), { compact = false } = {}) {
   const segBar = seg([['week', 'Week'], ['aims', 'Aims'], ['year', 'Year']], ui.seg, (v) => { ui.seg = v; document.dispatchEvent(new Event('citrus:render')); }, 'Plan sections');
   if (ui.seg === 'aims') return [segBar, ...aimsView()];
   if (ui.seg === 'year') return [segBar, yearCard(now), ...yearView(now)];
-  const days = ui.days || ST.setting(rt.s, 'planDays'), p = suggestions(days, now), keys = Object.keys(p.days);
-  const horizon = seg([[3, '3 days'], [7, 'Week'], [10, '10 days']], days, (v) => { ui.days = v; try { localStorage.setItem('citrus.planDays', String(v)); } catch {} document.dispatchEvent(new Event('citrus:render')); }, 'How far ahead');
-  return [h('div', { class: 'row wrap plan-top' }, segBar, horizon), weekCard(p.list, now), ...keys.map((k) => dayCard(k, p.days[k], now)), compact ? null : acrossCard(), compact ? null : reviewsCard()];
+  const days = Math.max(ui.days || 7, Math.min(10, ST.setting(rt.s, 'planDays') || 7)), p = suggestions(days, now), keys = Object.keys(p.days);
+  return [segBar, weekCard(p.list, now), card({ class: 'pdays' }, ...keys.map((k) => dayRow(k, p.days[k], now)), days < 10 ? btn('Three more days', () => { ui.days = 10; redraw(); }, 'sm ghost') : null), compact ? null : acrossCard(), compact ? null : reviewsCard()];
 }

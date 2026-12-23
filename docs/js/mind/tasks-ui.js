@@ -1,6 +1,8 @@
 // Tasks and Habits screens and their sheets (ported from Citrus mind-ui.js). Tasks: capture line, buckets, a sheet with due,
 // time needed, alarm, priority, area and goal. Habits: today's ring, a 16-week heat map, rows with the last 7 days and the
 // streak, the starter kit, and a sheet with frequency, goal, a link that ticks it (your journal or another app) and an alarm.
+import { ico, art } from '../icons.js';
+import { keyOf as signKey } from '../seventies.js';
 import { h, toast, keyOf, addDays, startOfDay, fmtDate, DAY_SHORT } from './util.js';
 import * as M from './mind.js';
 import { ctx, S, up, now, field, pick, areaPick, areaColor, aimSelect, aimTitle, pctTxt, dueLabel, confirmBtn, undoToast, tick, settling, plural } from './bits.js';
@@ -29,10 +31,10 @@ export function taskRow(t, { showArea = true } = {}) {
         t.due ? h('span', { class: late ? 'late' : '' }, dueLabel(t.due)) : null,
         t.est ? h('span', {}, t.est >= 60 ? `${Math.round(t.est / 6) / 10}h` : `${t.est}m`) : null,
         showArea && area ? h('span', { style: { color: areaColor(area) } }, M.areaOf(area)?.name) : null,
-        aim ? h('span', { class: 'goal' }, '◆ ', aim) : null,
+        aim ? h('span', { class: 'goal' }, aim) : null,
         t.srcApp ? h('span', { class: 'src' }, t.srcApp === 'notes' ? 'from a note' : `from ${t.srcApp}`) : null,
-        t.remindAt && !t.done ? h('span', { title: 'Alarm set' }, '🔔') : null)),
-    !t.done && firstUrl(t.notes) ? h('a', { class: 'btn sm', href: firstUrl(t.notes), target: '_blank', rel: 'noopener', onClick: (e) => e.stopPropagation() }, 'Open ▸') : null,
+        t.remindAt && !t.done ? h('span', { title: 'Alarm set' }, art('bell', 16, 'Alarm set')) : null)),
+    !t.done && firstUrl(t.notes) ? h('a', { class: 'btn sm', href: firstUrl(t.notes), target: '_blank', rel: 'noopener', onClick: (e) => e.stopPropagation() }, 'Open') : null,
     t.pri ? h('span', { class: 'flag', title: M.PRI[t.pri] }, t.pri === 2 ? '‼' : '!') : null);
 }
 
@@ -46,7 +48,7 @@ export function renderTasks() {
     open > 8 ? h('input', { type: 'search', class: 'tk-filter', placeholder: 'Filter tasks', value: ui.filter, 'aria-label': 'Filter tasks', onInput: (e) => { ui.filter = e.target.value; ctx.render(); ctx.refocus = '.tk-filter'; } }) : null,
     group('Overdue', b.overdue, 'warn'), group('Today', b.today), group('This week', b.soon), group('Later', b.later), group('Someday', b.someday),
     !open ? h('div', { class: 'card empty' }, h('p', {}, 'Nothing open. Type above to capture the next thing — “tomorrow”, “fri”, “20m” and “!” are understood.')) : null,
-    b.done.length ? h('div', { class: 'card' }, h('button', { class: 'row linkish', 'aria-expanded': String(ui.doneOpen), onClick: () => { ui.doneOpen = !ui.doneOpen; ctx.render(); } }, h('div', { class: 'title grow' }, 'Done'), h('span', { class: 'dim tiny' }, `${b.done.length} ${ui.doneOpen ? '▾' : '▸'}`)),
+    b.done.length ? h('div', { class: 'card' }, h('button', { class: 'row linkish', 'aria-expanded': String(ui.doneOpen), onClick: () => { ui.doneOpen = !ui.doneOpen; ctx.render(); } }, h('div', { class: 'title grow' }, 'Done'), h('span', { class: 'dim tiny' }, String(b.done.length)), ico(ui.doneOpen ? 'up' : 'down', 16)),
       ui.doneOpen ? h('div', { class: 'mlist' }, b.done.slice(0, 30).map(t => taskRow(t))) : null) : null];
   return out;
 }
@@ -92,8 +94,8 @@ export function habitRow(hb, { dots = true } = {}) {
   return h('div', { class: `mrow habit ${done ? 'done' : ''} ${due ? '' : 'rest'} clickable`, onClick: () => { if (!settling()) habitSheet(hb.id); } },
     tick(done, done ? `Undo ${hb.name}` : `Do ${hb.name}`, (el) => { up(x => M.logHabit(x, hb.id, tk, !done)); if (!done) ctx.cheer(el); }, color),
     h('div', { class: 'grow' },
-      h('div', { class: 'mtitle' }, hb.emoji ? `${hb.emoji} ` : '', hb.name),
-      h('div', { class: 'msub' }, h('span', {}, M.habitFreqLabel(hb)), wk != null ? h('span', {}, `${wk}/${hb.freq.n} this week`) : null, auto ? h('span', { class: 'ok' }, `ticked by ${linkName}`) : linkName ? h('span', {}, `counts from ${linkName}`) : null, !due ? h('span', {}, 'rest day') : null, aim ? h('span', { class: 'goal' }, '◆ ', aim) : null),
+      h('div', { class: 'mtitle' }, hb.emoji ? art(hb.emoji, 24) : null, hb.name),
+      h('div', { class: 'msub' }, h('span', {}, M.habitFreqLabel(hb)), wk != null ? h('span', {}, `${wk}/${hb.freq.n} this week`) : null, auto ? h('span', { class: 'ok' }, `ticked by ${linkName}`) : linkName ? h('span', {}, `counts from ${linkName}`) : null, !due ? h('span', {}, 'rest day') : null, aim ? h('span', { class: 'goal' }, aim) : null),
       dots ? habitDots(hb) : null),
     st.cur > 0 ? h('div', { class: `streak ${st.cur >= 7 ? 'hot' : ''}`, title: `Best ${st.best}` }, h('b', {}, st.cur), h('small', {}, st.unit === 'wk' ? 'wk' : 'day')) : null);
 }
@@ -104,23 +106,32 @@ export function renderHabits() {
   for (let i = 0; i < 16 * 7; i++) { const d = addDays(start, i), k = keyOf(d); if (d > n) cells.push({ key: k, blank: true }); else { const r = M.habitWindow(s, d, d, a).rate; cells.push({ key: k, v: r, title: `${fmtDate(d)} · ${pctTxt(r)}`, today: k === tk }); } }
   return [h('div', { class: 'pg-head' }, h('h1', {}, 'Habits'), h('div', { class: 'small muted' }, list.length ? `${td.done.length} of ${td.due.length} today` : 'Small things, most days')),
     list.length ? h('div', { class: 'card hero slim' }, h('div', { class: 'habit-hero' }, ring(td.due.length ? td.done.length / td.due.length : 0, { size: 84, stroke: 7, label: `${td.done.length}/${td.due.length}`, sub: 'today' }),
-      h('div', { class: 'grow' }, h('div', { class: 'big' }, pctTxt(w7.rate), h('small', {}, ' this week')), h('div', { class: 'dim small' }, w7.rate == null ? 'Rates start counting tomorrow' : `${pctTxt(w30.rate)} over 30 days`), h('div', { class: 'dim tiny' }, `Best streak ${Math.max(0, ...list.map(x => M.habitStreak(s, x, n, a).best))}`))),
+      h('div', { class: 'grow' }, w7.rate ? h('div', { class: 'big' }, pctTxt(w7.rate), h('small', {}, ' this week')) : h('div', { class: 'title' }, 'This week starts with the first tick'), h('div', { class: 'dim small' }, w7.rate == null ? 'Counting starts tomorrow' : w30.rate ? `${pctTxt(w30.rate)} over 30 days` : ''), ((best) => best > 1 ? h('div', { class: 'dim tiny' }, `Best streak ${best}`) : null)(Math.max(0, ...list.map(x => M.habitStreak(s, x, n, a).best))))),
       h('div', { class: 'dim tiny', style: { margin: '10px 0 4px' } }, 'Last 16 weeks'), heat(cells)) : null,
     list.length ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Your habits'), h('button', { class: 'btn sm', onClick: () => habitSheet(null) }, '＋ Habit')), h('div', { class: 'mlist' }, list.map(x => habitRow(x))))
       : h('div', { class: 'card empty' }, h('p', {}, 'Habits that run themselves: tick them, or link one to your journal or another app so it counts when that says you did it.'), h('button', { class: 'btn primary', onClick: () => habitSheet(null) }, 'Add a habit')),
     kitCard(),
-    archived.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Paused'), archived.map(x => h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { class: 'grow' }, `${x.emoji || ''} ${x.name}`), h('button', { class: 'btn sm', onClick: () => up(st => M.updateHabit(st, x.id, { archived: false })) }, 'Resume')))) : null];
+    archived.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Paused'), archived.map(x => h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { class: 'grow' }, x.name), h('button', { class: 'btn sm', onClick: () => up(st => M.updateHabit(st, x.id, { archived: false })) }, 'Resume')))) : null];
 }
 export function kitCard({ compact = false } = {}) {
   const kit = M.starterKit(S()); if (!kit.length || (M.activeHabits(S()).length >= 6 && !compact)) return null;
   return h('div', { class: 'card kit' }, h('div', { class: 'title' }, compact ? 'Pick a few habits to start' : 'Starter habits'), h('div', { class: 'tiny dim' }, 'One tap adds it. You can change anything later.'),
-    h('div', { class: 'kit-list' }, kit.slice(0, compact ? 4 : 6).map(k => h('button', { class: 'kit-item', onClick: () => { up(s => M.addHabit(s, k)); toast(`Added: ${k.name}`, 'ok'); } }, h('b', {}, `${k.emoji} ${k.name}`), h('small', {}, `${M.habitFreqLabel(k)} · ${k.why}`)))));
+    h('div', { class: 'kit-list' }, kit.slice(0, compact ? 4 : 6).map(k => h('button', { class: 'kit-item', onClick: () => { up(s => M.addHabit(s, k)); toast(`Added: ${k.name}`, 'ok'); } }, h('b', { class: 'with-art' }, art(k.emoji, 24), k.name), h('small', {}, `${M.habitFreqLabel(k)} · ${k.why}`)))));
+}
+/** The picture of a habit. What is saved stays an emoji, as before, so an older Citrus and your old habits read alike; the screen shows the drawing. */
+const PICS = ['🚶', '💪', '🏃', '🏋', '⚽', '📚', '📝', '✍', '🗣', '🇩🇪', '🍋', '🧠', '🎧', '🎵', '🌿', '🌙', '☀', '💧', '☕', '🍎', '🥕', '💊', '🩺', '❤', '🤝', '📞', '🏠', '🧹', '🛁', '🛏', '💰', '🚗', '🎮', '🎨', '📷', '🐈', '🌱', '⭐', '🔥', '✅'].filter((e) => signKey(e));
+function picPick(box) {
+  const face = () => (box.value ? art(box.value, 30) : ico('plus', 22)), grid = h('div', { class: 'pic-grid', hidden: true });
+  const b = h('button', { type: 'button', class: 'pic-btn', 'aria-label': 'Choose a picture', 'aria-expanded': 'false', onClick: () => { grid.hidden = !grid.hidden; b.setAttribute('aria-expanded', String(!grid.hidden)); } }, face());
+  const set = (v) => { box.value = v; b.replaceChildren(face()); grid.hidden = true; b.setAttribute('aria-expanded', 'false'); b.focus(); };
+  grid.append(...PICS.map((e) => h('button', { type: 'button', 'aria-label': signKey(e), onClick: () => set(e) }, art(e, 30))), h('button', { type: 'button', class: 'pic-none', onClick: () => set('') }, 'None'));
+  return { btn: b, grid };
 }
 export function habitSheet(id) {
   const s = S(), cur = s.habits?.[id], f = { name: '', emoji: '', freq: { type: 'daily' }, area: '', aimId: '', link: '', threshold: 0, minutes: 0, ...(cur || {}) };
   f.freq = { ...f.freq, ...(f.freq.days ? { days: [...f.freq.days] } : {}) };
   const n = now(), a = ctx.apps();
-  const name = h('input', { type: 'text', value: f.name, placeholder: 'e.g. Read 20 pages', maxlength: 60, 'aria-label': 'Habit' }), emoji = h('input', { type: 'text', value: f.emoji, class: 'emoji-in', placeholder: '🙂', 'aria-label': 'Emoji', onInput: () => { const g = M.firstGrapheme(emoji.value); if (g !== emoji.value) emoji.value = g; } });
+  const name = h('input', { type: 'text', value: f.name, placeholder: 'e.g. Read 20 pages', maxlength: 60, 'aria-label': 'Habit' }), emoji = { value: f.emoji }, pic = picPick(emoji);
   const mins = h('input', { type: 'number', min: 0, max: 180, step: 5, value: f.minutes || '', placeholder: '0 = no slot', inputmode: 'numeric', 'aria-label': 'Minutes' }), thr = h('input', { type: 'number', min: 0, step: 1, value: f.threshold || '', placeholder: 'the app’s goal', inputmode: 'numeric', 'aria-label': 'Metric goal' });
   const freqBox = h('div', {}), paintFreq = () => {
     freqBox.replaceChildren(pick([['daily', 'Every day'], ['days', 'Certain days'], ['weekly', 'X per week']], f.freq.type, v => { f.freq = v === 'days' ? { type: 'days', days: [0, 1, 2, 3, 4] } : v === 'weekly' ? { type: 'weekly', n: 3 } : { type: 'daily' }; paintFreq(); }),
@@ -138,7 +149,7 @@ export function habitSheet(id) {
   let stats = null;
   if (cur) { const st = M.habitStreak(s, cur, n, a), cells = [], start = M.weekStartOf(addDays(n, -7 * 19)); for (let i = 0; i < 140; i++) { const d = addDays(start, i), k = keyOf(d); cells.push(d > n ? { key: k, blank: true } : { key: k, v: M.habitDue(cur, d) ? (M.habitDone(s, cur, k, a, keyOf(n)) ? 1 : 0) : null, title: fmtDate(d), today: k === keyOf(n) }); }
     stats = h('div', { class: 'hstats' }, h('div', { class: 'kv' }, h('span', {}, 'Streak'), h('b', {}, `${st.cur} ${st.unit === 'wk' ? 'weeks' : 'days'}`), h('span', {}, 'Best'), h('b', {}, String(st.best)), h('span', {}, '7 days'), h('b', {}, pctTxt(M.habitRate(s, cur, n, 7, a))), h('span', {}, '30 days'), h('b', {}, pctTxt(M.habitRate(s, cur, n, 30, a)))), heat(cells, { color: areaColor(M.habitArea(s, cur, ctx.goals())) })); }
-  const { close } = ctx.sheet([h('h2', {}, cur ? 'Habit' : 'New habit'), h('div', { class: 'row' }, h('div', { style: { width: '70px' } }, field('', emoji)), h('div', { class: 'grow' }, field('', name))), stats, field('How often', freqBox),
+  const { close } = ctx.sheet([h('h2', {}, cur ? 'Habit' : 'New habit'), h('div', { class: 'row' }, pic.btn, h('div', { class: 'grow' }, field('', name))), pic.grid, stats, field('How often', freqBox),
     field('Area', areaPick(f.area, v => { f.area = v; })), field('Aim it serves', aimSelect(f.aimId, v => { f.aimId = v; })),
     field('Counts by itself from', linkSel), h('div', { class: 'grid2' }, field('Goal for an app number', thr), field('Time to set aside (min)', mins)),
     h('div', { class: 'dim tiny' }, 'With minutes, Citrus finds a slot for it around your shifts each day.'),

@@ -2,6 +2,7 @@
 import { h, toast } from './util.js';
 import { deepLink, liveId } from './registry.js';
 import { rt } from './sync.js';
+import { ico } from './icons.js';
 
 export const card = (attrs, ...kids) => h('section', { class: `card ${attrs?.class || ''}`, ...(attrs || {}), class: `card ${attrs?.class || ''}`.trim() }, ...kids);
 export const title = (text, ...right) => h('div', { class: 'card-h' }, h('h2', {}, text), right.length ? h('div', { class: 'card-r' }, ...right) : null);
@@ -23,7 +24,7 @@ export function sheet(titleText, body, { onClose } = {}) {
   const prev = document.activeElement;
   const close = () => { wrap.remove(); stack.splice(stack.indexOf(close), 1); onClose?.(); prev?.focus?.(); };
   const box = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': titleText, tabindex: '-1' },
-    h('div', { class: 'sheet-h' }, h('h2', {}, titleText), h('button', { class: 'btn ghost icon', type: 'button', 'aria-label': 'Close', onClick: () => close() }, '✕')), ...[body].flat());
+    h('div', { class: 'sheet-h' }, h('h2', {}, titleText), h('button', { class: 'btn ghost icon', type: 'button', 'aria-label': 'Close', onClick: () => close() }, ico('close', 20))), ...[body].flat());
   const wrap = h('div', { class: 'scrim', onClick: (e) => { if (e.target === wrap) close(); } }, box);
   wrap.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); close(); }

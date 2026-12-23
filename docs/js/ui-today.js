@@ -21,6 +21,7 @@ import { boxBar, trayCard } from './ui-box.js';
 import * as MIND from './ui-mind.js';
 import * as DT from './dates.js';
 import * as DE from './germany.js';
+import { dayCard, momentBtn } from './ui-day.js';
 
 export function colorOf(b) {
   const g = rt.s.goals[b.goalId]; if (g?.color) return g.color;
@@ -28,32 +29,25 @@ export function colorOf(b) {
   return ST.AREA_COLOR[g?.area || b.area] || 'var(--seg6)';
 }
 export const setOf = (s) => ({ wake: ST.setting(s, 'wake'), sleep: ST.setting(s, 'sleep'), postNightWake: ST.setting(s, 'postNightWake'), buffer: ST.setting(s, 'buffer') });
-export function acceptBlock(b) { update((s) => ST.put(s, 'blocks', { id: b.id.replace(/^s-/, 'b-') + '-' + Math.random().toString(36).slice(2, 6), date: b.date, start: b.start, end: b.end, title: b.title, goalId: b.goalId, app: b.app, status: 'accepted' })); }
 
 function hero(now) {
   const m = model(), k = keyOf(now), f = SH.focus(m, now), nm = now.getHours() * 60 + now.getMinutes();
   const blocks = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped');
-  const sug = suggestions(1, now).days[k]?.blocks || [];
+  const sug = suggestions(7, now).days[k]?.blocks || [];
   const d = SH.dayOf(m, k);
   const big = f.when === 'tail' ? SH.shiftTitle(f.day) : f.when === 'now' || f.when === 'later' ? SH.shiftTitle(d) : f.when === 'leave' ? (d.label || 'Leave') : SH.tailEnd(m, k) ? 'Off, after a night' : d.kind === 'work' ? 'Shift done' : SH.beyond(m, k) ? 'Rota not loaded' : d.kind === 'unknown' ? 'No shift info yet' : 'Day off';
   const sub = f.when === 'tail' ? `since yesterday · until ${hm(f.endsAt)}` : (f.when === 'now' || f.when === 'later') && d.start != null ? `${hm(d.start)}–${hm(d.end)} · ${fmtDur(d.end - d.start)}${d.with?.length ? ` · with ${d.with.slice(0, 3).join(', ')}` : ''}` : f.when === 'tomorrow' && f.day.kind === 'work' && f.day.start != null ? `Tomorrow ${SH.shiftTitle(f.day)} ${hm(f.day.start)}–${hm(f.day.end)}` : f.when === 'tomorrow' && f.day.kind === 'leave' ? 'Tomorrow: leave' : f.when === 'tomorrow' && f.day.kind === 'off' ? 'Tomorrow: off' : f.when === 'tomorrow' && SH.beyond(m, keyOf(addDays(now, 1))) ? 'Tomorrow: the next rota is not in Opus yet' : '';
-  // next up: the next accepted block, else the next suggestion, else the shift
-  const nextB = [...blocks, ...sug].filter((b) => b.end > nm).sort((a, b) => a.start - b.start)[0];
-  const next = nextB ? h('div', { class: 'next' }, h('span', { class: 'next-k' }, nextB.start <= nm ? 'Now' : `Next ${hm(nextB.start)}`), h('b', {}, nextB.title), h('span', { class: 'dim' }, ` ${fmtDur(nextB.end - nextB.start)}`),
-    nextB.status === 'suggested' ? btn('Accept', () => { acceptBlock(nextB); toast('Added to your plan'); }, 'sm') : nextB.app ? btn('Open', () => openApp(nextB.app), 'sm ghost') : null)
-    : f.when === 'later' ? h('div', { class: 'next' }, h('span', { class: 'next-k' }, 'Next'), h('b', {}, `Shift at ${hm(d.start)}`)) : null;
   const nm2 = f.when === 'later' && d.start != null ? d.start - (ST.setting(rt.s, 'buffer') ?? 45) : null, ot = d.kind === 'work' && d.overtime && typeof d.overtime === 'object' ? d.overtime : null;
   const say = [sub, nm2 != null ? (nm < nm2 ? `leave by ${hm(nm2)}` : 'time to leave') : f.when === 'now' && d.end != null ? `${fmtDur(d.end - nm)} left` : '', ot ? `also ${ot.label || 'overtime'}${ot.start != null ? ` ${hm(ot.start)}` : ''}` : ''].filter(Boolean);
   const progress = f.when === 'now' && d.start != null ? h('div', { class: 'prog' }, h('i', { style: { width: `${Math.min(100, ((nm - d.start) / (d.end - d.start)) * 100)}%` } })) : null;
-  const ev = (rt.events[k] || []).filter((e) => e.end > nm && e.title && !/^busy$/i.test(e.title)).slice(0, 2);
   return card({ class: 'hero' },
     h('div', { class: 'hero-grid' },
       h('div', { class: 'hero-w' },
         h('div', { class: 'hero-date' }, `${DAY_NAMES[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`),
         h('div', { class: 'hero-big' }, PL.placeIcon(f.when === 'tail' ? f.day : ['now', 'later'].includes(f.when) ? d : {}, 26), big), ...say.map((t, i) => h('div', { class: i ? 'hero-sub small' : 'hero-sub' }, t)),
-        !rt.shiftsRaw ? h('p', { class: 'small dim' }, 'Your shifts come from Opus. Open Opus once and sign in; Citrus picks them up here.') : null),
+        !rt.shiftsRaw ? h('p', { class: 'small dim' }, 'Your shifts come from Opus. Open Opus once and sign in; Citrus picks them up here.') : null, momentBtn(now)),
       dial({ model: m, date: now, set: setOf(rt.s), events: rt.events[k] || [], blocks, suggestions: sug, now, colorOf })),
-    progress, next, ...ev.map((e) => h('div', { class: 'small hero-ev' }, h('b', {}, hm(e.start)), ` ${e.title}`)));
+    progress);
 }
 /** One card, one line per app: press a line for the rest and its shortcuts. Opus is the card above, so it only comes in when it wants something. */
 let openRow = '';
@@ -107,16 +101,6 @@ function quietLine(now) {
   const q = familyApps().map((a) => rt.statuses[a.id]).filter((st) => st && SS.isStale(st, now)); if (!q.length) return null;
   return h('div', { class: 'tiny dim quiet-line' }, `Not opened lately: ${q.map((st) => `${SS.meta(st.app, st).name}${st.updatedAt ? ` (${st.updatedAt.slice(8, 10)}/${st.updatedAt.slice(5, 7)})` : ''}`).join(', ')}. Citrus leaves out what they said back then.`);
 }
-export function todayPlanCard(now) {
-  const k = keyOf(now), day = suggestions(1, now).days[k]; const sug = day?.blocks || [];
-  const acc = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped').sort((a, b) => a.start - b.start);
-  if (!sug.length && !acc.length) return null;
-  if (sug.length === 1 && !acc.length && sug[0].end > now.getHours() * 60 + now.getMinutes()) return null;   // the one thing left is already on the dial's card, with its Accept
-  return card({ class: 'plan-today' }, title('Plan for today', sug.length > 1 ? btn(`Accept all ${sug.length}`, () => { for (const b of sug) acceptBlock(b); toast('Today is planned'); }, 'sm') : null),
-    day?.note ? h('div', { class: 'tiny dim' }, day.note) : null,
-    ...acc.map((b) => h('div', { class: 'blk', style: { '--c': colorOf(b) } }, h('span', { class: 't' }, `${hm(b.start)}–${hm(b.end)}`), h('span', { class: 'grow' }, b.title), b.status === 'done' ? chip('done ✓', 'ok') : btn('Done', () => update((s) => ST.put(s, 'blocks', { ...b, status: 'done' })), 'sm ghost'))),
-    ...sug.map((b) => h('div', { class: 'blk sug', style: { '--c': colorOf(b) } }, h('span', { class: 't' }, `${hm(b.start)}–${hm(b.end)}`), h('span', { class: 'grow' }, b.title, b.reason ? h('span', { class: 'tiny dim' }, ` · ${b.reason}`) : null), btn('Accept', () => acceptBlock(b), 'sm'))));
-}
 export function acrossCard({ compact = false } = {}) {
   const wk = IN.week(rt.s); if (!wk.length) return null;
   const m = model(), fx = IN.shiftEffects(rt.s, (k) => SH.kindOf(m, k)), num = (r) => `${Math.round(r.v * 10) / 10}${r.unit && r.unit.length < 9 ? ` ${r.unit}` : ''}`;
@@ -139,19 +123,21 @@ export function reviewsCard({ compact = false } = {}) {
       ...r.needsYou.map((t) => h('div', { class: 'tiny warn' }, `Needs you: ${t}`)), r.shipped.length ? h('div', { class: 'tiny dim' }, `Fixed: ${r.shipped.map((x) => `${x.version} ${x.what}`).join(' · ')}`) : null); }),
     h('div', { class: 'tiny dim' }, 'Written each week by Claude from what each app sends. Suggestions are taken inside the app.'));
 }
+/** One card that fails never takes the screen with it: it is left out, and the fault is written down for the next look. */
+export const safe = (make, name) => { try { return make(); } catch (e) { console.error(name, e); return null; } };
 /** Today: the day, the box, then your cards. Until you order them yourself, what matters now comes first and the rest is under More. */
 export function renderToday(now = new Date(), { top = 6 } = {}) {
-  const list = [], add = (id, name, el, score, pin = false) => { if (el) list.push({ id, name, el, score, pin }); };
-  add('germany', 'Germany', germanyCard(), 99, true); add('tray', 'From your box', trayCard(), 97, true);
-  add('inbox', 'Sent to you', inboxCard(), 60);
-  add('dates', 'Coming up', datesCard(now), ST.setting(rt.s, 'pushDates') === null ? 90 : 57);
-  add('plan', 'Plan for today', todayPlanCard(now), 66); add('apps', 'From your apps', appsCard(now), 62);
-  add('week', 'This week', acrossCard({ compact: true }), 20);
-  for (const m of MIND.todayCards(now)) add(m.id, m.name, m.el, m.score);   // today's page, habits due, tasks, how the day felt, on this day, pinned notes
-  add('reviews', 'Weekly reviews', reviewsCard({ compact: true }), RV.current(rt.reviews).some((r) => r.needsYou.length) ? 61 : 18);
+  const list = [], add = (id, name, make, score, pin = false) => { const el = safe(make, name); if (el) list.push({ id, name, el, score, pin }); };
+  add('germany', 'Germany', () => germanyCard(), 99, true); add('tray', 'From your box', () => trayCard(), 97, true);
+  add('inbox', 'Sent to you', () => inboxCard(), 60);
+  add('dates', 'Coming up', () => datesCard(now), ST.setting(rt.s, 'pushDates') === null ? 90 : 57);
+  add('plan', 'Your day', () => dayCard(now), 96); add('apps', 'From your apps', () => appsCard(now), 62);
+  add('week', 'This week', () => acrossCard({ compact: true }), 20);
+  for (const m of safe(() => MIND.todayCards(now), 'Mind') || []) add(m.id, m.name, () => m.el, m.score);   // today's page, habits due, tasks, how the day felt, on this day, pinned notes
+  add('reviews', 'Weekly reviews', () => reviewsCard({ compact: true }), RV.current(rt.reviews).some((r) => r.needsYou.length) ? 61 : 18);
   list.sort((a, b) => b.score - a.score);
-  return [hero(now), boxBar(), ...arrange('today', list, { top }), quietLine(now), arrangeBtn('today', CARDS),
+  return [safe(() => hero(now), 'Today'), boxBar(), ...arrange('today', list, { top }), quietLine(now), arrangeBtn('today', CARDS),
     !Object.keys(rt.statuses).length ? card({ class: 'empty' }, h('p', {}, 'Your apps appear here once you sign in to Google with the button at the top.')) : null];
 }
-const CARDS = { inbox: 'Sent to you', dates: 'Coming up', plan: 'Plan for today', apps: 'From your apps', week: 'This week', page: 'Today’s page', habits: 'Habits', tasks: 'Tasks', rate: 'How today felt', onthisday: 'On this day', pinned: 'Pinned notes', reviews: 'Weekly reviews' };
+const CARDS = { inbox: 'Sent to you', dates: 'Coming up', plan: 'Your day', apps: 'From your apps', week: 'This week', page: 'Today’s page', habits: 'Habits', tasks: 'Tasks', rate: 'How today felt', onthisday: 'On this day', pinned: 'Pinned notes', reviews: 'Weekly reviews' };
 export const tomorrowKey = (now) => keyOf(addDays(now, 1));

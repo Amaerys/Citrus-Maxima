@@ -1,6 +1,7 @@
 // The Journal tab and the writing sheet. Today's page with a prompt that knows your shifts, every reflection method, mood and
 // energy, #tags @people +places, a goal link, dictation; entries by list or calendar; trends (mood and energy, mood against
 // your shifts, the wheel of life); on this day; export to Markdown or PDF; and the optional lock in front of all of it.
+import { ico, art } from '../icons.js';
 import { h, toast, keyOf, fromKey, addDays, fmtDate, DAY_NAMES, DAY_SHORT, MONTHS } from './util.js';
 import * as M from './mind.js';
 import * as J from './journal.js';
@@ -20,7 +21,7 @@ const ui = { seg: 'entries', q: '', month: '', f: {}, more: false, person: '' };
 const notes = () => F.items(ctx.feeds(), cfg().feedsOff, S().journal);   // the notes of your other apps, read only
 export function journalPart(p) { if (['entries', 'calendar', 'trends', 'marks'].includes(p)) ui.seg = p; }
 const longDate = (k) => { const d = fromKey(k); return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now().getFullYear() ? ` ${d.getFullYear()}` : ''}`; };
-const face = (m) => m ? J.MOODS[m - 1] : '✎';
+const face = (m, size = 24) => art(m ? J.MOODS[m - 1] : 'pen', size);
 const cfg = () => CZ.custom(S()).journal;
 
 // ───────────────────────────────────────── the lock
@@ -28,7 +29,7 @@ export function lockGate({ compact = false } = {}) {
   const pin = h('input', { type: 'password', inputmode: 'text', autocomplete: 'current-password', placeholder: 'PIN or passphrase', 'aria-label': 'Journal PIN', 'data-nodirty': '1' });
   const go = async () => { if (await LK.unlock(pin.value)) { ctx.render(); toast('Journal open', 'ok'); const a = W.arrived()[0]; if (a) openArrived(a); } else { pin.value = ''; pin.focus(); toast('That is not it', 'err'); } };
   pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-  return h('div', { class: `card lockcard ${compact ? 'slim' : ''}` }, h('div', { class: 'lock-ico', 'aria-hidden': 'true' }, '🔒'), h('div', { class: 'title' }, 'Your journal is locked'),
+  return h('div', { class: `card lockcard ${compact ? 'slim' : ''}` }, h('div', { class: 'lock-ico', 'aria-hidden': 'true' }, art('lock', 40)), h('div', { class: 'title' }, 'Your journal is locked'),
     compact ? null : h('div', { class: 'small muted' }, 'Notes, tasks and habits stay open. The lock card under Mind › Journal changes this.'),
     h('div', { class: 'row', style: { marginTop: '10px' } }, pin, h('button', { class: 'btn primary', onClick: go }, 'Unlock')));
 }
@@ -59,8 +60,8 @@ export function entryRow(e, { date = true } = {}) {
 export function noteRow(n, { date = true } = {}) {
   const long = n.text.length > 220, txt = h('div', { class: `msub serif-prev feed-t ${long ? 'cut' : ''}` }, n.text), more = long ? h('button', { type: 'button', class: 'linkish feed-more', onClick: () => { const cut = txt.classList.toggle('cut'); more.textContent = cut ? 'Read all' : 'Less'; } }, 'Read all') : null;
   const bits = [F.appName(n.app), n.stars ? `${'★'.repeat(Math.floor(n.stars))}${n.stars % 1 ? '½' : ''}` : '', n.people.length ? n.people.slice(0, 3).map(p => `@${p}`).join(' ') : ''].filter(Boolean);
-  const head = h(n.url ? 'a' : 'div', { class: 'feed-h', ...(n.url ? { href: `${n.url}${n.url.includes('?') ? '&' : '?'}from=citrus`, target: '_blank', rel: 'noopener', 'aria-label': `${n.title || F.appName(n.app)}, ${longDate(n.date)}: open in ${F.appName(n.app)}` } : {}) }, h('div', { class: 'mtitle' }, date ? `${longDate(n.date)} · ${n.title || F.appName(n.app)}` : n.title || F.appName(n.app)), h('div', { class: 'msub' }, h('span', { class: 'src' }, bits.join(' · ')), n.url ? h('span', { class: 'go' }, 'Open ↗') : null));
-  return h('div', { class: 'mrow entry feed' }, h('span', { class: 'mood', 'aria-hidden': 'true' }, n.mood ? J.MOODS[n.mood - 1] : F.appIcon(n.app)), h('div', { class: 'grow' }, head, n.text ? txt : null, more));
+  const head = h(n.url ? 'a' : 'div', { class: 'feed-h', ...(n.url ? { href: `${n.url}${n.url.includes('?') ? '&' : '?'}from=citrus`, target: '_blank', rel: 'noopener', 'aria-label': `${n.title || F.appName(n.app)}, ${longDate(n.date)}: open in ${F.appName(n.app)}` } : {}) }, h('div', { class: 'mtitle' }, date ? `${longDate(n.date)} · ${n.title || F.appName(n.app)}` : n.title || F.appName(n.app)), h('div', { class: 'msub' }, h('span', { class: 'src' }, bits.join(' · ')), n.url ? h('span', { class: 'go' }, 'Open') : null));
+  return h('div', { class: 'mrow entry feed' }, h('span', { class: 'mood', 'aria-hidden': 'true' }, art(n.mood ? J.MOODS[n.mood - 1] : F.appIcon(n.app), 26)), h('div', { class: 'grow' }, head, n.text ? txt : null, more));
 }
 /** A page another app sent (a shift note from Opus), waiting until you save or drop it. */
 function arrivedRow(a) {
@@ -93,10 +94,10 @@ export function renderJournal() {
   const s = S(), list = J.entriesList(s);
   const seg = h('div', { class: 'seg', role: 'tablist' }, [['entries', 'Entries'], ['calendar', 'Calendar'], ['trends', 'Trends'], ['marks', 'People & tags']].map(([k, l]) => h('button', { role: 'tab', class: ui.seg === k ? 'active' : '', 'aria-selected': String(ui.seg === k), onClick: () => { ui.seg = k; ctx.render(); } }, l)));
   const body = { entries: entriesView, calendar: calendarView, trends: trendsView, marks: marksView }[ui.seg]();
-  return [h('div', { class: 'pg-head' }, h('h1', {}, 'Journal'), h('div', { class: 'small muted' }, list.length ? `${plural(list.length, 'entry', 'entries')}${LK.isOn() ? ' · 🔒 locked when you leave' : ''}` : 'A private place to think')),
+  return [h('div', { class: 'pg-head' }, h('h1', {}, 'Journal'), h('div', { class: 'small muted' }, list.length ? `${plural(list.length, 'entry', 'entries')}${LK.isOn() ? ' · locked when you leave' : ''}` : 'A private place to think')),
     pageCard(), onThisDayCard(), h('div', { class: 'segbar' }, seg), body,
     feedsCard(), list.length || notes().length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Take it with you'), h('div', { class: 'small muted' }, 'Your whole journal as one Markdown file (opens in any notes app), or as a PDF to keep or print.'),
-      h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => exportSheet() }, '⬇ Export…'), LK.isOn() ? h('button', { class: 'btn sm ghost', onClick: () => { LK.lockNow(); ctx.render(); } }, '🔒 Lock now') : null)) : null];
+      h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => exportSheet() }, 'Export'), LK.isOn() ? h('button', { class: 'btn sm ghost', onClick: () => { LK.lockNow(); ctx.render(); } }, 'Lock now') : null)) : null];
 }
 function entriesView() {
   const s = S(), all = J.entriesList(s), nts = notes(), f = ui.f;
@@ -107,7 +108,7 @@ function entriesView() {
   const apps = c.apps.length > 1 ? h('div', { class: 'seg wrap feed-apps', role: 'group', 'aria-label': 'Where from' }, [['', 'All'], ...c.apps.sort((x, y) => (y.name === 'citrus') - (x.name === 'citrus')).map(x => [x.name, x.name === 'citrus' ? 'My pages' : F.appName(x.name)])].map(([v, l]) => h('button', { type: 'button', class: (f.app || '') === v ? 'active' : '', 'aria-pressed': String((f.app || '') === v), onClick: () => set('app', v) }, l))) : null;
   const pickOne = (k, label, list, words = (x) => x) => (list.length ? h('select', { 'aria-label': label, class: f[k] ? 'on' : '', onChange: (e) => set(k, e.target.value) }, h('option', { value: '' }, label), list.slice(0, 80).map(x => h('option', { value: x.name, selected: String(f[k] || '') === String(x.name) }, `${words(x.name)} (${x.n})`))) : null);
   const on = ['person', 'place', 'mood', 'month', 'tag'].filter(k => f[k]);
-  const filters = ui.more || on.length ? h('div', { class: 'feed-filters' }, pickOne('person', 'Anyone', c.people), pickOne('place', 'Any place', c.places), pickOne('mood', 'Any mood', c.moods, m => `${J.MOODS[m - 1]} ${J.MOOD_WORDS[m - 1]}`), pickOne('month', 'Any month', c.months, m => `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}`), f.tag ? h('span', { class: 'chip sel' }, `#${f.tag}`) : null, on.length ? h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { ui.f = f.app ? { app: f.app } : {}; ui.more = false; ctx.render(); } }, 'Clear') : null) : null;
+  const filters = ui.more || on.length ? h('div', { class: 'feed-filters' }, pickOne('person', 'Anyone', c.people), pickOne('place', 'Any place', c.places), pickOne('mood', 'Any mood', c.moods, m => J.MOOD_WORDS[m - 1]), pickOne('month', 'Any month', c.months, m => `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}`), f.tag ? h('span', { class: 'chip sel' }, `#${f.tag}`) : null, on.length ? h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { ui.f = f.app ? { app: f.app } : {}; ui.more = false; ctx.render(); } }, 'Clear') : null) : null;
   const byMonth = {}; for (const r of rows.slice(0, 200)) (byMonth[r.date.slice(0, 7)] ||= []).push(r);
   return [h('div', { class: 'card slim' }, h('div', { class: 'row' }, inp, h('button', { type: 'button', class: `btn sm ${on.length ? '' : 'ghost'}`, 'aria-expanded': String(!!filters), onClick: () => { ui.more = !ui.more; ctx.render(); } }, 'Filter')), apps, filters),
     !rows.length ? h('div', { class: 'card empty small' }, 'Nothing matches.') : null,
@@ -130,7 +131,7 @@ function calendarView() {
   for (let d = 1; d <= days; d++) {
     const k = `${ym}-${String(d).padStart(2, '0')}`, l = by[k] || [], nn = nby[k] || [], moods = [...l, ...nn].map(e => e.mood).filter(Boolean), m = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : 0, kind = ctx.kinds(fromKey(k)).kind;
     grid.append(h('button', { type: 'button', class: `day ${l.length || nn.length ? 'has' : ''} ${k === keyOf(n) ? 'today' : ''} k-${kind}`, 'aria-label': `${fmtDate(fromKey(k))}: ${l.length ? plural(l.length, 'entry', 'entries') : 'nothing written'}${nn.length ? `, ${plural(nn.length, 'note')} from your apps` : ''}`, style: m ? { '--m': `var(--mood${m})` } : null, onClick: () => daySheet(k) },
-      h('span', { class: 'n' }, d), l.length || nn.length ? h('span', { class: `mdot ${l.length ? '' : 'only-note'}` }, m ? J.MOODS[m - 1] : '•') : h('span', { class: 'kd' }, { day: 'D', evening: 'E', night: 'N', 'first-night': 'N', postnight: '·', leave: 'L' }[kind] || '')));
+      h('span', { class: 'n' }, d), l.length || nn.length ? h('span', { class: `mdot ${l.length ? '' : 'only-note'}` }, m ? art(J.MOODS[m - 1], 18) : '•') : h('span', { class: 'kd' }, { day: 'D', evening: 'E', night: 'N', 'first-night': 'N', postnight: '·', leave: 'L' }[kind] || '')));
   }
   const written = Object.keys(by).length;
   return h('div', { class: 'card' }, h('div', { class: 'row' }, h('button', { class: 'btn sm ghost', 'aria-label': 'Previous month', onClick: () => shift(-1) }, '‹'), h('div', { class: 'title grow center' }, `${MONTHS[mo - 1]} ${y}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Next month', onClick: () => shift(1) }, '›')),
@@ -139,10 +140,10 @@ function calendarView() {
 function daySheet(k) {
   const l = J.entriesOn(S(), k), r = S().dayLog?.[k], nn = F.onDay(notes(), k), c = W.shiftNote(k) || l.find(e => e.shift)?.shift;
   const { close } = ctx.sheet([h('h2', {}, longDate(k)), c ? W.shiftLine(c) : h('div', { class: 'small muted' }, ctx.kinds(fromKey(k)).label),
-    r ? h('div', { class: 'small', style: { margin: '6px 0' } }, `The day felt ${M.DAY_FACES[r.score - 1]} ${r.score}/5${r.note ? ` · ${r.note}` : ''}`) : null,
+    r ? h('div', { class: 'small', style: { margin: '6px 0' } }, art(M.DAY_FACES[r.score - 1], 22), ` The day felt ${J.MOOD_WORDS[r.score - 1].toLowerCase()}${r.note ? ` · ${r.note}` : ''}`) : null,
     l.length ? h('div', { class: 'mlist' }, l.map(e => entryRow(e, { date: false }))) : nn.length ? null : h('p', { class: 'small muted' }, 'Nothing written that day.'),
     nn.length ? h('div', { class: 'mlist' }, nn.map(x => noteRow(x, { date: false }))) : null,
-    h('div', { class: 'row wrap sh-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', onClick: () => { close(); writeSheet('journal', { date: k, fresh: true }); } }, k > keyOf(now()) ? 'Write for that day' : '✍️ Write for that day'))]);
+    h('div', { class: 'row wrap sh-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', onClick: () => { close(); writeSheet('journal', { date: k, fresh: true }); } }, k > keyOf(now()) ? 'Write for that day' : 'Write for that day'))]);
 }
 function trendsView() {
   const s = S(), n = now(), ms = J.moodSeries(s, 30, n), groups = J.moodByShift(s, (d) => ctx.kinds(d).kind, n, 120), w = J.latestWheel(s, 2), ins = J.shiftInsight(groups);
@@ -175,7 +176,7 @@ export function personSheet(name) {
   const save = () => { if (!add.value.trim()) return; if (P.hasFact(S(), name, add.value)) return toast('You have that one already'); up(x => P.saveFact(x, { name, text: add.value, key: W.keyFor(name) })); again(); };
   add.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
   const factRow = (f) => { const inp = h('input', { type: 'text', value: f.text, maxlength: 300, 'aria-label': 'Change this fact' }); let gone = false; const keepIt = () => { if (gone) return; const v = inp.value.trim(); if (v && v !== f.text) { up(x => P.saveFact(x, { ...f, text: v })); toast('Changed', 'ok'); } }; inp.addEventListener('change', keepIt);
-    return h('div', { class: 'fact-row' }, inp, h('span', { class: 'tiny dim' }, fmtDate(fromKey(f.date))), h('button', { type: 'button', class: 'btn sm ghost', 'aria-label': `Remove: ${f.text}`, onClick: () => { gone = true; const before = S(); up(x => P.deleteFact(x, f.id)); again(); undoToast('Removed', before); } }, '✕')); };
+    return h('div', { class: 'fact-row' }, inp, h('span', { class: 'tiny dim' }, fmtDate(fromKey(f.date))), h('button', { type: 'button', class: 'btn sm ghost', 'aria-label': `Remove: ${f.text}`, onClick: () => { gone = true; const before = S(); up(x => P.deleteFact(x, f.id)); again(); undoToast('Removed', before); } }, ico('close', 14))); };
   const others = J.markCloud(s).people.map(x => x.name).filter(n => P.nk(n) !== k), to = h('input', { type: 'text', list: 'merge-names', placeholder: 'The other name', 'aria-label': 'Merge into' });
   const { close } = ctx.sheet([h('h2', {}, name), h('div', { class: 'small muted' }, `${plural(pages.length, 'page')} · ${plural(facts.length, 'fact')}. Facts go to Sudachi, and Opus shows them when they are on with you. Your pages never do.`),
     h('div', { class: 'fact-list' }, facts.map(factRow)), h('div', { class: 'row' }, add, h('button', { type: 'button', class: 'btn sm', onClick: save }, 'Keep')),
@@ -192,9 +193,9 @@ export function readSheet(id) {
   for (const f of m.fields) { if (f.k === 'text') continue; const v = e.answers?.[f.k]; if (!(Array.isArray(v) ? v.length : v)) continue; body.append(h('h4', {}, f.label), Array.isArray(v) ? h('ul', {}, v.map(x => h('li', {}, x))) : h('p', {}, v)); }
   body.addEventListener('click', (ev) => { const w = ev.target.closest('.who'); if (w) { close(); personSheet(w.dataset.who); return; } const a = ev.target.closest('a.wl'); if (a) { ev.preventDefault(); close(); ctx.openNoteByTitle(a.dataset.note); } });
   const aims = (e.aimIds || []).map(aimTitle).filter(Boolean);
-  const { close } = ctx.sheet([h('h2', {}, `${face(e.mood)} ${m.name}`), h('div', { class: 'small muted' }, [longDate(e.date), e.mood ? `mood ${J.MOOD_WORDS[e.mood - 1].toLowerCase()}` : '', e.energy ? `energy ${J.ENERGY_WORDS[e.energy - 1].toLowerCase()}` : '', e.rating ? `rated ${e.rating}/5` : ''].filter(Boolean).join(' · ')), W.shiftLine(e.shift),
+  const { close } = ctx.sheet([h('h2', { class: 'with-art' }, face(e.mood, 28), m.name), h('div', { class: 'small muted' }, [longDate(e.date), e.mood ? `mood ${J.MOOD_WORDS[e.mood - 1].toLowerCase()}` : '', e.energy ? `energy ${J.ENERGY_WORDS[e.energy - 1].toLowerCase()}` : '', e.rating ? `rated ${e.rating}/5` : ''].filter(Boolean).join(' · ')), W.shiftLine(e.shift),
     e.scores ? h('div', { class: 'center' }, radar(M.AREAS.map(x => ({ id: x.id, label: x.name, color: x.color })), M.AREAS.map(x => (e.scores[x.id] || 0) / 10), { size: 220 })) : null, body,
-    (e.tags.length || e.people.length || e.places.length || aims.length) ? h('div', { class: 'chips', style: { marginTop: '10px' } }, [...e.tags.map(t => h('span', { class: 'chip' }, `#${t}`)), ...e.people.map(p => h('button', { type: 'button', class: 'chip', onClick: () => { close(); personSheet(p); } }, `@${p}`)), ...e.places.map(p => h('span', { class: 'chip' }, `+${p}`)), ...aims.map(a => h('span', { class: 'chip goal' }, `◆ ${a}`))]) : null,
+    (e.tags.length || e.people.length || e.places.length || aims.length) ? h('div', { class: 'chips', style: { marginTop: '10px' } }, [...e.tags.map(t => h('span', { class: 'chip' }, `#${t}`)), ...e.people.map(p => h('button', { type: 'button', class: 'chip', onClick: () => { close(); personSheet(p); } }, `@${p}`)), ...e.places.map(p => h('span', { class: 'chip' }, `+${p}`)), ...aims.map(a => h('span', { class: 'chip goal' }, a))]) : null,
     h('div', { class: 'row wrap sh-foot' }, confirmBtn('Delete', () => { const before = S(); up(st => J.deleteEntry(st, id)); close(); undoToast('Entry deleted', before); }), h('span', { class: 'grow' }), h('button', { class: 'btn primary', onClick: () => { close(); writeSheet(e.method, { entry: e }); } }, 'Edit'))]);
 }
 
@@ -226,7 +227,7 @@ export function writeSheet(methodId, opts = {}) {
   if (opts.prompt && !e.id) kids.push(h('p', { class: 'prompt' }, opts.prompt));
   if (e.id) kids.push(h('div', { class: 'banner soft' }, h('span', { class: 'grow' }, `Editing ${date === keyOf(n) ? 'today’s' : 'this'} entry`), m.id !== 'journal' ? h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { close(); writeSheet(m.id, { aimId: f.aimId, fresh: true, date }); } }, 'New entry') : null));
   if (m.stats) { const ws = M.weekStartOf(n), hw = M.habitWindow(s, ws, n, ctx.apps()), st = J.writingStats(s, n); kids.push(h('div', { class: 'kv weekstats' }, h('span', {}, `${M.tasksDoneSince(s, ws.getTime())} tasks done`), h('span', {}, `habits ${hw.rate == null ? '–' : Math.round(hw.rate * 100) + '%'}`), h('span', {}, `${st.week} days written`), J.weekMood(s, n) != null ? h('span', {}, `mood ${J.weekMood(s, n)}/5`) : null)); }
-  if (m.mood) kids.push(h('div', { class: 'grid2 me-row' }, field('Mood', pick(J.MOODS.map((x, i) => [i + 1, x, null, J.MOOD_WORDS[i]]), f.mood, v => { f.mood = +v === f.mood ? 0 : +v; }, 'emoji')), field('Energy', pick([1, 2, 3, 4, 5].map((x, i) => [x, h('span', { class: 'bolts' }, '⚡'.repeat(x)), null, J.ENERGY_WORDS[i]]), f.energy, v => { f.energy = +v; }, 'energy'))));
+  if (m.mood) kids.push(h('div', { class: 'grid2 me-row' }, field('Mood', pick(J.MOODS.map((x, i) => [i + 1, art(x, 36), null, J.MOOD_WORDS[i]]), f.mood, v => { f.mood = +v === f.mood ? 0 : +v; }, 'emoji')), field('Energy', pick([1, 2, 3, 4, 5].map((x, i) => [x, art(`energy-${x}`, 34), null, J.ENERGY_WORDS[i]]), f.energy, v => { f.energy = +v; }, 'energy'))));
   const inputs = {}, voice = cfg().voice;
   for (const fd of m.fields) {
     if (fd.type === 'lines') { const cur = answers[fd.k] || []; inputs[fd.k] = Array.from({ length: fd.n }, (_, i) => h('input', { type: 'text', value: cur[i] || '', placeholder: `${i + 1}.`, maxlength: 200, 'aria-label': `${fd.label} ${i + 1}` })); kids.push(field(fd.label, ...inputs[fd.k]), fd.toTasks && !e.id ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onChange: (ev) => { f.push[fd.k] = ev.target.checked; } }), ' Turn these into tasks') : null); if (fd.toTasks) f.push[fd.k] = true; }
@@ -265,7 +266,7 @@ function wheelSheet(entry) {
   const rad = h('div', { class: 'wheel-rad center' }), paint = () => rad.replaceChildren(radar(M.AREAS.map(x => ({ id: x.id, label: x.name, color: x.color })), M.AREAS.map(x => scores[x.id] / 10), { size: 220 }));
   paint(); const note = h('textarea', { rows: 2, placeholder: 'What stands out?', 'aria-label': 'What stands out?' }, entry?.answers?.note || '');
   const { close } = ctx.sheet([h('h2', {}, 'Wheel of life'), h('div', { class: 'small muted' }, 'How satisfied are you with each area right now? 1 = starved, 10 = thriving.'), rad,
-    ...M.AREAS.map(a => { const out = h('b', {}, String(scores[a.id])); const r = h('input', { type: 'range', min: 1, max: 10, step: 1, value: scores[a.id], 'aria-label': a.name, style: { '--c': a.color }, onInput: () => { scores[a.id] = +r.value; out.textContent = r.value; paint(); } }); return h('div', { class: 'wheel-row' }, h('span', {}, `${a.emoji} ${a.name}`), r, out); }),
+    ...M.AREAS.map(a => { const out = h('b', {}, String(scores[a.id])); const r = h('input', { type: 'range', min: 1, max: 10, step: 1, value: scores[a.id], 'aria-label': a.name, style: { '--c': a.color }, onInput: () => { scores[a.id] = +r.value; out.textContent = r.value; paint(); } }); return h('div', { class: 'wheel-row' }, h('span', { class: 'ap' }, art(a.art, 22), a.name), r, out); }),
     field('', note), h('div', { class: 'row wrap sh-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'), h('button', { class: 'btn primary', onClick: () => { up(st => J.saveEntry(st, { ...(entry?.id ? { id: entry.id } : {}), method: 'wheel', date: entry?.date || keyOf(now()), scores, answers: { note: note.value.trim() } })); close(); toast('Saved', 'ok'); } }, 'Save'))]);
 }
 /** In for 4, out for 6: a longer exhale calms. Animated with one transform. */
@@ -285,8 +286,8 @@ function exportSheet() {
   const range = () => ({ from: from.value || '', to: to.value || '', notes: withNotes.checked ? nn : [] });
   const { close } = ctx.sheet([h('h2', {}, 'Export the journal'), h('p', { class: 'small muted' }, 'Leave the dates empty for everything. The file is made here on your device; nothing is sent anywhere.'),
     h('div', { class: 'grid2' }, field('From', from), field('To', to)), nn.length ? h('label', { class: 'check' }, withNotes, ` With the ${plural(nn.length, 'note')} from your other apps`) : null,
-    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: () => { download(`citrus-journal-${keyOf(now())}.md`, J.toMarkdown(S(), range())); close(); toast('Markdown file saved', 'ok'); } }, '⬇ Markdown'),
-      h('button', { class: 'btn primary', onClick: () => { printPages(J.toMarkdown(S(), range()), 'Journal'); close(); } }, '🖨 PDF / print'))]);
+    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: () => { download(`citrus-journal-${keyOf(now())}.md`, J.toMarkdown(S(), range())); close(); toast('Markdown file saved', 'ok'); } }, 'As text (Markdown)'),
+      h('button', { class: 'btn primary', onClick: () => { printPages(J.toMarkdown(S(), range()), 'Journal'); close(); } }, 'PDF or print'))]);
 }
 /** Print (or "Save as PDF") Markdown as calm pages, from a hidden frame, so no window has to open. */
 export function printPages(md, title) {

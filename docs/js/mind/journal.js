@@ -10,7 +10,7 @@ import { appName } from './feed.js';
 const rec = (o) => Object.values(o || {});
 const tomb = (s, key) => ({ ...(s.deleted || {}), [key]: Date.now() });
 
-export const MOODS = ['😞', '😕', '😐', '🙂', '😄'];
+export const MOODS = ['mood-1', 'mood-2', 'mood-3', 'mood-4', 'mood-5'];   // names of the drawings (seventies.js)
 export const MOOD_WORDS = ['Low', 'Meh', 'Okay', 'Good', 'Great'];
 export const ENERGY_WORDS = ['Drained', 'Tired', 'Steady', 'Awake', 'Buzzing'];
 export const DAILY = new Set(['daily', 'gratitude', 'stoic', 'journal']);
@@ -192,10 +192,10 @@ export function toMarkdown(s, { from = '', to = '', notes = [] } = {}) {
   let day = '';
   for (const e of list) {
     if (e.date !== day) { out.push(`## ${longDate(e.date)}`, ''); day = e.date; }
-    if (e.ref) { out.push(`### ${[appName(e.app), e.title, e.place].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}${e.stars ? ` · ${e.stars}/5` : ''}${e.mood ? ` · mood ${MOODS[e.mood - 1]} ${e.mood}/5` : ''}`, '', e.text, ''); continue; }
+    if (e.ref) { out.push(`### ${[appName(e.app), e.title, e.place].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')}${e.stars ? ` · ${e.stars}/5` : ''}${e.mood ? ` · mood ${e.mood}/5` : ''}`, '', e.text, ''); continue; }
     const m = methodOf(e.method), bits = [];
     if (e.shift?.place) bits.push([e.shift.place, e.shift.part, e.shift.hours].filter(Boolean).join(' '));
-    if (e.mood) bits.push(`mood ${MOODS[e.mood - 1]} ${e.mood}/5`); if (e.energy) bits.push(`energy ${e.energy}/5`); if (e.rating) bits.push(`rated ${e.rating}/5`);
+    if (e.mood) bits.push(`mood ${e.mood}/5`); if (e.energy) bits.push(`energy ${e.energy}/5`); if (e.rating) bits.push(`rated ${e.rating}/5`);
     out.push(`### ${m.name}${bits.length ? ` · ${bits.join(' · ')}` : ''}`, '');
     if (e.text) out.push(e.text, '');
     for (const f of m.fields) { if (f.k === 'text') continue; const v = e.answers?.[f.k]; if (!(Array.isArray(v) ? v.length : v)) continue; out.push(`**${f.label || f.k}**`, ''); out.push(Array.isArray(v) ? v.map(x => `- ${x}`).join('\n') : String(v), ''); }

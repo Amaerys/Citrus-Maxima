@@ -1,6 +1,7 @@
 // The Notes tab and the note editor. Fast capture, pinned notes, folders and #tags, search across notes and the journal,
 // Markdown with tappable checklists, [[links]] with backlinks, a note that becomes a task, a goal link, export.
 // The editor saves as you type (a moment after you stop), so a note is never lost to a closed sheet.
+import { ico, art } from '../icons.js';
 import { h, toast, keyOf, fromKey, fmtDate, uid } from './util.js';
 import * as N from './notes.js';
 import * as CZ from './custom.js';
@@ -12,7 +13,7 @@ const ui = { folder: '', tag: '', q: '' };
 const VIEW_KEY = 'citrus.notesView';
 try { const v = JSON.parse(localStorage.getItem(VIEW_KEY)) || {}; for (const k of ['folder', 'tag']) if (typeof v[k] === 'string') ui[k] = v[k]; } catch {}
 export function notesPart(p) { if (p === 'all') { ui.folder = ''; ui.tag = ''; } }
-const strip = (t) => String(t || '').replace(/^#+\s*/gm, '').replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, '$1').replace(/\*\*|__|`/g, '').replace(/^\s*[-*]\s+\[[xX]\]\s*/gm, '☑ ').replace(/^\s*[-*]\s+\[ \]\s*/gm, '☐ ').replace(/\s+/g, ' ').trim();
+const strip = (t) => String(t || '').replace(/^#+\s*/gm, '').replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, '$1').replace(/\*\*|__|`/g, '').replace(/^\s*[-*]\s+\[[xX]\]\s*/gm, '').replace(/^\s*[-*]\s+\[ \]\s*/gm, '').replace(/\s+/g, ' ').trim();
 const ago = (t) => { const d = Math.round((Date.now() - t) / 60000); return d < 2 ? 'just now' : d < 60 ? `${d} min ago` : d < 1440 ? `${Math.round(d / 60)} h ago` : fmtDate(new Date(t)); };
 
 function capture() {
@@ -24,9 +25,9 @@ function capture() {
 function noteCard(n) {
   const ck = N.checklist(n.body), aim = aimTitle(n.aimId), pre = strip(n.title?.trim() ? n.body : String(n.body || '').split('\n').slice(1).join('\n'));
   return h('div', { class: `ncard clickable ${n.pinned ? 'pinned' : ''}`, onClick: () => noteSheet(n.id) },
-    h('div', { class: 'row' }, h('b', { class: 'grow nt' }, N.titleOf(n)), n.pinned ? h('span', { class: 'pin', title: 'Pinned', 'aria-label': 'Pinned' }, '📌') : null),
+    h('div', { class: 'row' }, h('b', { class: 'grow nt' }, N.titleOf(n)), n.pinned ? h('span', { class: 'pin', title: 'Pinned', 'aria-label': 'Pinned' }, art('pin', 18)) : null),
     pre ? h('div', { class: 'np' }, pre.slice(0, 160)) : null,
-    h('div', { class: 'msub' }, ck.total ? h('span', { class: ck.done === ck.total ? 'ok' : '' }, `☑ ${ck.done}/${ck.total}`) : null, n.folder ? h('span', {}, `📁 ${n.folder}`) : null, ...(n.tags || []).slice(0, 3).map(t => h('span', { class: 'tag' }, `#${t}`)), aim ? h('span', { class: 'goal' }, `◆ ${aim}`) : null, h('span', { class: 'dim' }, ago(n.at))));
+    h('div', { class: 'msub' }, ck.total ? h('span', { class: ck.done === ck.total ? 'ok' : '' }, `${ck.done} of ${ck.total} done`) : null, n.folder ? h('span', {}, n.folder) : null, ...(n.tags || []).slice(0, 3).map(t => h('span', { class: 'tag' }, `#${t}`)), aim ? h('span', { class: 'goal' }, aim) : null, h('span', { class: 'dim' }, ago(n.at))));
 }
 export function renderNotes() {
   const s = S(), all = N.noteList(s), fl = N.folders(s), tags = N.tagCounts(s), q = ui.q.trim();
@@ -38,17 +39,17 @@ export function renderNotes() {
   const out = [head, capture(), all.length || q ? h('div', { class: 'card slim' }, search) : null];
   if (q) {
     const hits = N.searchAll(s, q, { journal: ctx.journalOpen(), limit: 60 });
-    out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, hits.length ? `${plural(hits.length, 'match', 'matches')}` : 'Nothing matches'), h('div', { class: 'mlist' }, hits.map(x => h('div', { class: 'mrow clickable', onClick: () => x.kind === 'note' ? noteSheet(x.id) : ctx.readEntry(x.id) }, h('span', { class: 'mood', 'aria-hidden': 'true' }, x.kind === 'note' ? '📝' : '📔'), h('div', { class: 'grow' }, h('div', { class: 'mtitle' }, x.title), h('div', { class: 'msub' }, x.snippet)))))));
+    out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, hits.length ? `${plural(hits.length, 'match', 'matches')}` : 'Nothing matches'), h('div', { class: 'mlist' }, hits.map(x => h('div', { class: 'mrow clickable', onClick: () => x.kind === 'note' ? noteSheet(x.id) : ctx.readEntry(x.id) }, h('span', { class: 'mood', 'aria-hidden': 'true' }, art(x.kind === 'note' ? 'note' : 'journal', 24)), h('div', { class: 'grow' }, h('div', { class: 'mtitle' }, x.title), h('div', { class: 'msub' }, x.snippet)))))));
     return out;
   }
   if (fl.length || tags.length) out.push(h('div', { class: 'chips nt-filters' }, h('button', { class: `chip ${!ui.folder && !ui.tag ? 'sel' : ''}`, onClick: () => { ui.folder = ''; ui.tag = ''; ctx.render(); } }, 'All'),
-    ...fl.map(f => h('button', { class: `chip ${ui.folder === f ? 'sel' : ''}`, 'aria-pressed': String(ui.folder === f), onClick: () => { ui.folder = ui.folder === f ? '' : f; ctx.render(); } }, `📁 ${f}`)),
+    ...fl.map(f => h('button', { class: `chip ${ui.folder === f ? 'sel' : ''}`, 'aria-pressed': String(ui.folder === f), onClick: () => { ui.folder = ui.folder === f ? '' : f; ctx.render(); } }, f)),
     ...tags.slice(0, 12).map(t => h('button', { class: `chip ${ui.tag === t.name ? 'sel' : ''}`, 'aria-pressed': String(ui.tag === t.name), onClick: () => { ui.tag = ui.tag === t.name ? '' : t.name; ctx.render(); } }, `#${t.name}`))));
   const pinned = list.filter(n => n.pinned), rest = list.filter(n => !n.pinned);
   if (pinned.length) out.push(h('div', { class: 'sect' }, 'Pinned'), h('div', { class: 'ngrid' }, pinned.map(noteCard)));
   if (rest.length) out.push(pinned.length ? h('div', { class: 'sect' }, 'Notes') : null, h('div', { class: 'ngrid' }, rest.map(noteCard)));
   if (!list.length) out.push(h('div', { class: 'card empty' }, h('p', {}, all.length ? 'No notes here.' : 'Notes for anything: a list with checkboxes (“- [ ] milk”), an idea, a page that links to another with [[its title]].')));
-  if (all.length) out.push(h('div', { class: 'row wrap', style: { margin: '6px 0 14px' } }, h('button', { class: 'btn sm ghost', onClick: () => download(`citrus-notes-${keyOf(now())}.md`, N.allNotesMarkdown(S())) }, '⬇ All notes as Markdown')));
+  if (all.length) out.push(h('div', { class: 'row wrap', style: { margin: '6px 0 14px' } }, h('button', { class: 'btn sm ghost', onClick: () => download(`citrus-notes-${keyOf(now())}.md`, N.allNotesMarkdown(S())) }, 'Save all notes as text')));
   return out;
 }
 
@@ -91,22 +92,22 @@ export function noteSheet(id, preset = {}) {
     body.value = v.slice(0, a) + pre + before + v.slice(a, b) + after + v.slice(b); body.focus();
     const pos = a + pre.length + before.length + (b - a); body.setSelectionRange(pos, pos); soon();
   };
-  const tools = h('div', { class: 'ne-tools row wrap' }, [['☐', 'Checklist item', () => insert('- [ ] ', '', true)], ['B', 'Bold', () => insert('**', '**')], ['H', 'Heading', () => insert('## ', '', true)], ['[[ ]]', 'Link a note', () => insert('[[', ']]')], ['#', 'Tag', () => insert('#')]].map(([l, t, fn]) => h('button', { type: 'button', class: 'btn sm ghost', title: t, 'aria-label': t, onClick: fn }, l)), micButton(body, CZ.custom(S()).journal.voice));
+  const tools = h('div', { class: 'ne-tools row wrap' }, [['[ ]', 'Checklist item', () => insert('- [ ] ', '', true)], ['B', 'Bold', () => insert('**', '**')], ['H', 'Heading', () => insert('## ', '', true)], ['[[ ]]', 'Link a note', () => insert('[[', ']]')], ['#', 'Tag', () => insert('#')]].map(([l, t, fn]) => h('button', { type: 'button', class: 'btn sm ghost', title: t, 'aria-label': t, onClick: fn }, l)), micButton(body, CZ.custom(S()).journal.voice));
   const editBox = h('div', { class: 'ne-edit' }, tools, body), modeSeg = h('div', { class: 'seg mini' });
   const paintMode = () => { editBox.hidden = mode !== 'edit'; read.hidden = mode !== 'read'; if (mode === 'read') paintRead(); modeSeg.replaceChildren(...[['read', 'Read'], ['edit', 'Edit']].map(([k, l]) => h('button', { type: 'button', class: mode === k ? 'active' : '', 'aria-pressed': String(mode === k), onClick: () => { mode = k; paintMode(); if (k === 'edit') body.focus(); } }, l))); };
   const back = h('div', { class: 'ne-back' });
   const paintBacklinks = () => {
     const n = S().notes?.[nid]; if (!n) { back.replaceChildren(); return; }
     const bl = N.backlinks(S(), n), entries = ctx.journalOpen() ? bl.entries : [];
-    back.replaceChildren(...(bl.notes.length || entries.length ? [h('div', { class: 'tiny dim' }, 'Linked from'), h('div', { class: 'chips' }, ...bl.notes.map(x => h('button', { class: 'chip', onClick: () => { save(); close(); noteSheet(x.id); } }, `📝 ${N.titleOf(x)}`)), ...entries.slice(0, 8).map(e => h('button', { class: 'chip', onClick: () => { save(); close(); ctx.readEntry(e.id); } }, `📔 ${fmtDate(fromKey(e.date))}`)))] : []));
+    back.replaceChildren(...(bl.notes.length || entries.length ? [h('div', { class: 'tiny dim' }, 'Linked from'), h('div', { class: 'chips' }, ...bl.notes.map(x => h('button', { class: 'chip', onClick: () => { save(); close(); noteSheet(x.id); } }, N.titleOf(x))), ...entries.slice(0, 8).map(e => h('button', { class: 'chip', onClick: () => { save(); close(); ctx.readEntry(e.id); } }, `Journal ${fmtDate(fromKey(e.date))}`)))] : []));
   };
-  const pinBtn = h('button', { type: 'button', class: `btn sm ${cur?.pinned ? 'sel' : ''}`, 'aria-pressed': String(!!cur?.pinned), onClick: () => { save(); if (!S().notes?.[nid]) return toast('Write something first'); up(st => N.togglePin(st, nid)); const on = S().notes[nid].pinned; pinBtn.classList.toggle('sel', on); pinBtn.setAttribute('aria-pressed', String(on)); pinBtn.textContent = on ? '📌 Pinned' : '📌 Pin'; } }, cur?.pinned ? '📌 Pinned' : '📌 Pin');
+  const pinBtn = h('button', { type: 'button', class: `btn sm ${cur?.pinned ? 'sel' : ''}`, 'aria-pressed': String(!!cur?.pinned), onClick: () => { save(); if (!S().notes?.[nid]) return toast('Write something first'); up(st => N.togglePin(st, nid)); const on = S().notes[nid].pinned; pinBtn.classList.toggle('sel', on); pinBtn.setAttribute('aria-pressed', String(on)); pinBtn.textContent = on ? 'Pinned' : 'Pin'; } }, cur?.pinned ? 'Pinned' : 'Pin');
   const { close, box } = ctx.sheet([h('div', { class: 'row ne-head' }, title, modeSeg), editBox, read,
     h('div', { class: 'grid2', style: { marginTop: '10px' } }, field('Folder', folder, dl), field('Aim it is about', aimSelect(aimId, v => { aimId = v; soon(); }))), back,
     h('div', { class: 'row wrap sh-foot' }, status, h('span', { class: 'grow' }), pinBtn,
       h('button', { type: 'button', class: 'btn sm', onClick: () => { save(); const n = S().notes?.[nid]; if (!n) return toast('Write something first'); const r = N.noteToTask(S(), nid); up(() => r.state); toast(`Task made: ${N.titleOf(n)}`, 'ok', { action: { label: 'Open', run: () => ctx.openTask(r.taskId) } }); } }, '→ Task'),
-      h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { save(); const n = S().notes?.[nid]; if (n) download(`${N.titleOf(n).replace(/[^\p{L}\p{N} _-]+/gu, '').slice(0, 40) || 'note'}.md`, N.noteMarkdown(n)); } }, '⬇ .md'),
-      h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { save(); const n = S().notes?.[nid]; if (n) printPages(N.noteMarkdown(n), N.titleOf(n)); } }, '🖨'),
+      h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { save(); const n = S().notes?.[nid]; if (n) download(`${N.titleOf(n).replace(/[^\p{L}\p{N} _-]+/gu, '').slice(0, 40) || 'note'}.md`, N.noteMarkdown(n)); } }, 'Save as text'),
+      h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { save(); const n = S().notes?.[nid]; if (n) printPages(N.noteMarkdown(n), N.titleOf(n)); } }, 'Print'),
       cur || created ? confirmBtn('Delete', () => { clearTimeout(timer); const before = S(); if (S().notes?.[nid]) { up(st => N.deleteNote(st, nid)); undoToast('Note deleted', before); } closing = true; close(); }, 'btn sm danger') : null,
       h('button', { type: 'button', class: 'btn primary', onClick: () => { save(); close(); } }, 'Done'))]);
   box.classList.add('note-sheet');

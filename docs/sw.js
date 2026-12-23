@@ -1,39 +1,49 @@
-// Citrus 3 service worker — Cloudflare-safe (claude/cloudflare-move.md): Pages answers /index.html with a 308 to /, and a page
-// answered from a redirected response fails to open. So the shell is cached as `./` only, every cached response is stored as a
-// plain copy, and page loads are answered from the cached `./` when offline. Google APIs and fonts go straight to the network.
-const VERSION = '3.5.0';
-const CACHE = `citrus-${VERSION}`;
-const JS = ['app', 'util', 'google', 'store', 'registry', 'status', 'shifts', 'planner', 'insights', 'reviews', 'inbox', 'planjson', 'calendar', 'organise', 'sync', 'logo', 'dial', 'ui', 'ui-today', 'ui-plan', 'ui-apps', 'ui-settings', 'notify', 'version', 'ui-mind', 'mind-sync', 'dates', 'germany', 'quiet', 'backup', 'ui-backup', 'year', 'ui-year', 'places', 'hint', 'hold', 'icons', 'cards', 'more', 'parse', 'outbox', 'find', 'ui-box',
-  ...['mind', 'journal', 'notes', 'lock', 'roster', 'day', 'custom', 'viz', 'bits', 'migrate', 'store', 'store-alerts', 'util', 'journal-ui', 'notes-ui', 'tasks-ui', 'today-ui', 'people', 'feed', 'write-ui', 'prompts'].map((f) => `mind/${f}`)];
-const SHELL = ['./', './css/app.css', './css/mind.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-512-maskable.png', './icons/apps/dragonfruit.png', ...JS.map((f) => `./js/${f}.js`)];
-const plain = async (res) => (res.redirected ? new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers }) : res);
-
+// Citrus service worker (from Sudachi 1.11.3): the app starts from this device, at once and whole. A release is fetched in the background,
+// checked file by file against the list below, and takes over only when all of it is here: a start never mixes two releases, though in the
+// minute after a deploy Cloudflare may still answer with old files beside new ones. Google and the fonts go straight to the network.
+const VERSION = '3.6.0';
+const CACHE = 'citrus-f0c2b029a1';
+// Every file of the app and the start of its SHA-256 (scripts-bump.sh writes this line). The page is ./ and never index.html: Cloudflare
+// answers /index.html with a redirect (308) to /, and a cached redirect cannot open the app offline. It has no sum, because a proxy may add
+// to it; it must carry the release's name instead.
+const FILES = { './': 'has:content="f0c2b029a1"', './css/app.css': '428c0f51d4c69a29', './css/mind.css': 'eca87da93bf66ba0', './icons/apps/dragonfruit.png': '44b881477809c497', './icons/icon-192.png': '2eafe8bfb28a6eb2', './icons/icon-512-maskable.png': 'ac8e449acb0943d8', './icons/icon-512.png': 'd51e95264a638e60', './icons/icon-maskable.svg': '816cecfba1d59b02', './icons/icon.svg': 'a4ebf3b1085ae238', './js/app.js': 'dce372acb6934f16', './js/backup.js': 'bb626ab05303bbf6', './js/calendar.js': '8c37f7876e8f8a31', './js/cards.js': '574fb743dcdf609d', './js/dates.js': '5fcbaf5a13348ad6', './js/dayplan.js': 'ab9cb4f94311337e', './js/dial.js': '3b0ddad32e2cafef', './js/find.js': 'c22f978ca473f92a', './js/germany.js': 'af5a1145f1559cf2', './js/google.js': 'ab91f9bea424825f', './js/hint.js': '897106fac19ad334', './js/hold.js': '0ddae38c2b12799d', './js/icons.js': '9e0b1baeab139a45', './js/inbox.js': '296a2afa0a0b4628', './js/insights.js': 'b94e2bfb312a01c2', './js/logo.js': '1eb7f2f120408cb8', './js/mind-sync.js': 'b5fc5fb698c2b804', './js/mind/bits.js': 'e02fdc61539df3c9', './js/mind/custom.js': '9564d1749f66257f', './js/mind/day.js': 'aad44800bc55a0f9', './js/mind/feed.js': '730ef1184075bdb2', './js/mind/journal-ui.js': '355b3ac0082058ad', './js/mind/journal.js': '11f0f48a7348dbd6', './js/mind/lock.js': 'c85d03fda70f9838', './js/mind/migrate.js': 'b7155e6fd4d0415f', './js/mind/mind.js': '8712b61c3ad8958b', './js/mind/notes-ui.js': '79920dda509b5522', './js/mind/notes.js': 'cbba7cce44549dec', './js/mind/people.js': '794e23f59c6e3c22', './js/mind/prompts.js': '82be6fc0d05ddd24', './js/mind/roster.js': 'e9fb1ba9c1e5109d', './js/mind/store-alerts.js': '74eef38e1ac6d81f', './js/mind/store.js': 'a538296d1d9038eb', './js/mind/tasks-ui.js': '10af64b79d82ba25', './js/mind/today-ui.js': 'dd08ef3279ebf46b', './js/mind/util.js': '183dadff5dd5cafe', './js/mind/viz.js': '1111c8e62fb0a459', './js/mind/write-ui.js': '6196dfaa37102408', './js/more.js': 'ea7d29de2feee548', './js/notify.js': 'f60affff05ffbc54', './js/organise.js': '652f621ea25cec5d', './js/outbox.js': '292ff1eb00d08915', './js/parse.js': 'ed708a9242177189', './js/places.js': '4b438058e6b5aa33', './js/planjson.js': '82b7b2612d3166d4', './js/planner.js': '0d2b2e2dbed073ca', './js/quiet.js': '71c3ab8bf767b776', './js/registry.js': '03d62fe733be371b', './js/reviews.js': 'f77b04388d99934c', './js/seventies.js': 'ba6f92608048e0ed', './js/shifts.js': 'b50ed7a312959a9b', './js/status.js': '15ad7bbdba3bacd4', './js/store.js': '1238d7dd92d8c941', './js/sync.js': '5f18264d90238b4d', './js/ui-apps.js': '262692d7c4657928', './js/ui-backup.js': 'd3aeecb8b1626867', './js/ui-box.js': 'bdabd74fe61bbd1e', './js/ui-day.js': '1ad1dfc03fc37bbb', './js/ui-mind.js': '16bff62faeb550ff', './js/ui-plan.js': '04a74a5f8773d0f2', './js/ui-settings.js': '52ee724e5b320a77', './js/ui-today.js': '695d8b0c49c35f5e', './js/ui-year.js': 'f700e5d7ff8595a9', './js/ui.js': 'd3a2c363b0db5e58', './js/updates.js': '2b96436c334aa627', './js/util.js': '6cb437ecc67ed7a7', './js/version.js': 'fe6d15221d767eef', './js/year.js': 'f7b035d79074e712', './manifest.webmanifest': '1d188a54d8640912' };
+const TRIES = 6, PAUSE = 1500;
+const here = new URL('./', self.location.href), keyOf = (url) => './' + new URL(url, here).pathname.slice(here.pathname.length);
+const isApp = (u) => /^\.\/(index\.html)?$/.test(keyOf(u.href));
+const sum = async (buf) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+// a sum, or 'has:…': words that must be in it (the page carries its release in a meta line)
+const right = async (res, want) => !want || (want.startsWith('has:') ? (await res.clone().text()).includes(want.slice(4)) : (await sum(await res.clone().arrayBuffer())) === want);
+/** One file of this release: from an older cache when it did not change, else from the network, again and again until it is the right one. */
+async function get(url, want, old) {
+  for (const c of old) { const r = await c.match(url); if (r && await right(r, want)) return r; }
+  for (let i = 0; ; i++) {
+    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok && !r.redirected && await right(r, want)) return r; } catch {}
+    if (i + 1 >= TRIES) throw new Error(`This release is not complete yet: ${url}`);
+    await new Promise((res) => setTimeout(res, PAUSE * (i + 1)));
+  }
+}
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
-    const c = await caches.open(CACHE);
-    await Promise.all(SHELL.map(async (u) => { const r = await fetch(new Request(u, { cache: 'reload' })); if (!r.ok) throw new Error(`precache ${u}: ${r.status}`); await c.put(u, await plain(r)); }));
-    await self.skipWaiting();
+    const old = await Promise.all((await caches.keys()).filter((k) => k.startsWith('citrus-') && k !== CACHE).map((k) => caches.open(k)));
+    const all = await Promise.all(Object.entries(FILES).map(async ([url, want]) => [url, await get(url, want, old)]));   // one that is missing: the install fails, the old release stays, and the next start tries again
+    const c = await caches.open(CACHE); for (const [url, r] of all) await c.put(url, r);
   })());
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('citrus-') && k !== CACHE) await caches.delete(k); await self.clients.claim(); })());
 });
+// The open page says when: it has finished starting and nothing is open or being typed (updates.js).
+self.addEventListener('message', (e) => { if (e.data === 'go') self.skipWaiting(); });
+// This release's files from this device; the network only when one is gone. Whatever the address says (?do=…, words shared to Citrus), the
+// page is asked for without its query, so what you share never reaches a server.
+async function shellResponse(key) {
+  const c = await caches.open(CACHE), hit = await c.match(key); if (hit) return hit;
+  try { const r = await fetch(new Request(key)); if (r.ok && !r.redirected && await right(r, FILES[key])) await c.put(key, r.clone()); return r; }
+  catch { return key === './' ? new Response('Citrus is offline and has not been opened here before.', { status: 503, headers: { 'Content-Type': 'text/plain' } }) : Response.error(); }
+}
 self.addEventListener('fetch', (e) => {
-  const req = e.request; if (req.method !== 'GET') return;
-  const url = new URL(req.url); if (url.origin !== self.location.origin) return;
-  if (req.mode === 'navigate') {
-    // network first (fresh app), the cached shell when offline; never answer with a redirected response
-    e.respondWith((async () => {
-      try { const r = await fetch(req); if (r.ok && !r.redirected && url.pathname === '/') { const c = await caches.open(CACHE); c.put('./', r.clone()); } return r.redirected ? plain(r) : r; }
-      catch { return (await caches.match('./')) || new Response('Citrus is offline and has not been opened here before.', { status: 503, headers: { 'Content-Type': 'text/plain' } }); }
-    })());
-    return;
-  }
-  e.respondWith((async () => {
-    const c = await caches.open(CACHE);
-    try { const r = await fetch(req); if (r.ok) c.put(req, await plain(r.clone())); return r; }
-    catch { return (await c.match(req, { ignoreSearch: true })) || Response.error(); }
-  })());
+  const req = e.request; if (req.method !== 'GET') return; const url = new URL(req.url); if (url.origin !== self.location.origin) return;
+  const key = req.mode === 'navigate' && isApp(url) ? './' : keyOf(req.url); if (key in FILES) e.respondWith(shellResponse(key));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

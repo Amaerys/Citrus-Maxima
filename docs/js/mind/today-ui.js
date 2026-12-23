@@ -1,6 +1,7 @@
 // Today: your day (from Mandarin's shifts), today's page with a prompt that knows them, the inbox, habits due, the few tasks
 // worth doing, on this day, how the day felt, and pinned notes — in the order you choose (Settings › Customise › Today).
 // With nothing of your own yet it shows the guided start instead of zeros.
+import { ico, art } from '../icons.js';
 import { h, toast, keyOf, addDays, DAY_NAMES, MONTHS } from './util.js';
 import * as M from './mind.js';
 import * as J from './journal.js';
@@ -23,14 +24,14 @@ function inboxCard() {
   const l = ctx.inbox(); if (!l.length) return null;
   return h('div', { class: 'card inbox' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Inbox'), h('span', { class: 'tiny dim' }, plural(l.length, 'item'))),
     h('div', { class: 'tiny dim' }, 'Nothing is added until you take it.'),
-    h('div', { class: 'mlist' }, l.slice(0, 5).map(p => h('div', { class: 'mrow' }, h('span', { class: 'mood', 'aria-hidden': 'true' }, p.item.type === 'note' ? '📝' : '✓'),
+    h('div', { class: 'mlist' }, l.slice(0, 5).map(p => h('div', { class: 'mrow' }, h('span', { class: 'mood', 'aria-hidden': 'true' }, art(p.item.type === 'note' ? 'note' : 'done', 24)),
       h('div', { class: 'grow' }, h('div', { class: 'mtitle' }, p.item.title), h('div', { class: 'msub' }, h('span', {}, `from ${p.app}`), p.item.date ? h('span', {}, p.item.date.split('-').reverse().join('/')) : null, p.item.minutes ? h('span', {}, `${p.item.minutes} min`) : null)),
       h('button', { class: 'btn sm primary', onClick: () => { const r = M.acceptInbox(S(), p, N.addNote); up(() => r.state); toast(p.item.type === 'note' ? 'Taken in as a note' : 'Taken in as a task', 'ok', { action: { label: 'Open', run: () => r.taskId ? taskSheet(r.taskId) : noteSheet(r.noteId) } }); } }, 'Take'),
-      h('button', { class: 'btn sm ghost', 'aria-label': `Dismiss ${p.item.title}`, onClick: () => up(s => M.dismissInbox(s, p.ref)) }, '✕')))));
+      h('button', { class: 'btn sm ghost', 'aria-label': `Dismiss ${p.item.title}`, onClick: () => up(s => M.dismissInbox(s, p.ref)) }, ico('close', 16))))));
 }
 export function habitsCard() {
   const s = S(), td = M.habitsToday(s, now(), ctx.apps()); if (!td.due.length) return null;
-  return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Habits'), h('span', { class: `tiny ${td.pending.length ? 'dim' : 'ok'}` }, td.pending.length ? `${td.done.length}/${td.due.length}` : 'all done ✓'), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('habits') }, 'All')),
+  return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Habits'), h('span', { class: `tiny ${td.pending.length ? 'dim' : 'ok'}` }, td.pending.length ? `${td.done.length}/${td.due.length}` : 'all done'), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('habits') }, 'All')),
     h('div', { class: 'mlist' }, [...td.pending, ...td.done].slice(0, 6).map(x => habitRow(x, { dots: false }))));
 }
 export function tasksCard() {
@@ -39,27 +40,29 @@ export function tasksCard() {
     focus.length ? h('div', { class: 'mlist' }, focus.map(t => taskRow(t, { showArea: false }))) : h('div', { class: 'small muted', style: { margin: '6px 0' } }, 'Nothing due. Capture the next thing below.'),
     captureBar({ placeholder: 'Add a task…' }));
 }
+/** Five steps from bad to good; a press on the one that is on takes it back. */
+export const faceRow = (value, onPick) => h('div', { class: 'faces', role: 'group', 'aria-label': 'How did the day feel?' }, M.DAY_FACES.map((f, i) => h('button', { type: 'button', class: `face ${value === i + 1 ? 'on' : ''}`, 'aria-pressed': String(value === i + 1), 'aria-label': `${i + 1} of 5`, onClick: () => onPick(i + 1) }, art(f, 40))));
 export function rateCard() {
   const s = S(), n = now(), k = keyOf(n), r = s.dayLog?.[k], early = n.getHours() < 15 && !r;
   if (early) return null;
   return h('div', { class: 'card rate' }, h('div', { class: 'title' }, 'How did today feel?'),
-    h('div', { class: 'faces', role: 'group', 'aria-label': 'How did today feel?' }, M.DAY_FACES.map((f, i) => h('button', { type: 'button', class: `face ${r?.score === i + 1 ? 'on' : ''}`, 'aria-pressed': String(r?.score === i + 1), 'aria-label': `${i + 1} of 5`, onClick: () => { up(st => r?.score === i + 1 ? M.clearDay(st, k) : M.rateDay(st, k, i + 1, r?.note || '')); } }, f))),
+    faceRow(r?.score || 0, (i) => up(st => r?.score === i ? M.clearDay(st, k) : M.rateDay(st, k, i, r?.note || ''))),
     r ? h('input', { type: 'text', class: 'rate-note', value: r.note || '', placeholder: 'One line about it (optional)', maxlength: 200, 'aria-label': 'One line about the day', onChange: (e) => up(st => M.rateDay(st, k, r.score, e.target.value)) }) : null);
 }
 export function pinnedCard() {
   const l = N.noteList(S()).filter(n => n.pinned).slice(0, 4); if (!l.length) return null;
   return h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, 'Pinned notes'), h('button', { class: 'btn sm ghost', onClick: () => ctx.go('notes') }, 'All')),
-    h('div', { class: 'mlist' }, l.map(n => { const ck = N.checklist(n.body); return h('div', { class: 'mrow clickable', onClick: () => noteSheet(n.id) }, h('span', { class: 'mood', 'aria-hidden': 'true' }, '📌'), h('div', { class: 'grow' }, h('div', { class: 'mtitle' }, N.titleOf(n)), ck.total ? h('div', { class: 'msub' }, `☑ ${ck.done}/${ck.total}`) : null)); })));
+    h('div', { class: 'mlist' }, l.map(n => { const ck = N.checklist(n.body); return h('div', { class: 'mrow clickable', onClick: () => noteSheet(n.id) }, h('span', { class: 'mood', 'aria-hidden': 'true' }, art('pin', 24)), h('div', { class: 'grow' }, h('div', { class: 'mtitle' }, N.titleOf(n)), ck.total ? h('div', { class: 'msub' }, `${ck.done} of ${ck.total} done`) : null)); })));
 }
 export function guide() {
   const s = S(), steps = [
-    ['✍️', 'Write your first page', 'A line or two is enough. Mood and energy are one tap each.', () => writeSheet('journal', { fresh: true }), J.entriesList(s).length > 0],
-    ['🔁', 'Pick a few habits', 'Small things, most days. One can tick itself when you write.', () => ctx.go('habits'), M.activeHabits(s).length > 0],
-    ['📝', 'Capture a note', 'A list, an idea, a page. “- [ ] milk” makes a checkbox.', () => noteSheet(null), Object.keys(s.notes || {}).length > 0],
-    ['🍊', 'Bring Mind over from the old Citrus', 'Your tasks, habits, reflections, memos and day notes, with Undo.', () => ctx.migrateNow(), !!s.migrated && s.migrated.from !== 'none'],
+    ['pen', 'Write your first page', 'A line or two is enough. Mood and energy are one tap each.', () => writeSheet('journal', { fresh: true }), J.entriesList(s).length > 0],
+    ['repeat', 'Pick a few habits', 'Small things, most days. One can tick itself when you write.', () => ctx.go('habits'), M.activeHabits(s).length > 0],
+    ['note', 'Capture a note', 'A list, an idea, a page. “- [ ] milk” makes a checkbox.', () => noteSheet(null), Object.keys(s.notes || {}).length > 0],
+    ['orange', 'Bring Mind over from the old Citrus', 'Your tasks, habits, reflections, memos and day notes, with Undo.', () => ctx.migrateNow(), !!s.migrated && s.migrated.from !== 'none'],
   ];
   return [h('div', { class: 'card hero guide' }, h('div', { class: 'eyebrow' }, 'Mind'), h('h2', {}, 'A calm place for your mind'), h('p', { class: 'small' }, 'A journal that knows your shifts, notes that link to each other, and the tasks and habits that keep you moving. Plan › Aims shows what moves each goal.'),
-    h('div', { class: 'gsteps' }, steps.map(([ic, t, sub, fn, done]) => h(fn ? 'button' : 'div', { class: `gstep ${done ? 'done' : ''}`, ...(fn ? { type: 'button', onClick: fn } : {}) }, h('span', { class: 'gi', 'aria-hidden': 'true' }, done ? '✓' : ic), h('span', { class: 'grow' }, h('b', {}, t), h('small', {}, sub)))))),
+    h('div', { class: 'gsteps' }, steps.map(([ic, t, sub, fn, done]) => h(fn ? 'button' : 'div', { class: `gstep ${done ? 'done' : ''}`, ...(fn ? { type: 'button', onClick: fn } : {}) }, h('span', { class: 'gi', 'aria-hidden': 'true' }, art(done ? 'done' : ic, 28)), h('span', { class: 'grow' }, h('b', {}, t), h('small', {}, sub)))))),
     kitCard({ compact: true })];
 }
 export function renderToday() {
@@ -68,6 +71,6 @@ export function renderToday() {
   const make = { day: () => null, write: () => open ? pageCard({ onToday: true }) : lockGate({ compact: true }), inbox: inboxCard, habits: habitsCard, tasks: tasksCard, onthisday: () => open ? onThisDayCard() : null, rate: rateCard, pinned: pinnedCard };
   const out = [c.today.sections.hidden.includes('day') ? null : dayCard()];
   for (const id of c.today.sections.order) if (!c.today.sections.hidden.includes(id)) { try { out.push(make[id]?.()); } catch (e) { console.error(e); } }
-  out.push(h('div', { class: 'td-acts' }, h('button', { class: 'btn', onClick: () => writeSheet('journal', { fresh: true }) }, '✍️ Write'), h('button', { class: 'btn', onClick: () => noteSheet(null) }, '📝 Note'), h('button', { class: 'btn', onClick: () => taskSheet(null) }, '✓ Task')));
+  out.push(h('div', { class: 'td-acts' }, h('button', { class: 'btn', onClick: () => writeSheet('journal', { fresh: true }) }, 'Write'), h('button', { class: 'btn', onClick: () => noteSheet(null) }, 'Note'), h('button', { class: 'btn', onClick: () => taskSheet(null) }, 'Task')));
   return out;
 }

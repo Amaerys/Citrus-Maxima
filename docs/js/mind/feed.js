@@ -4,9 +4,9 @@
 // people: named in the note. with: who was on that shift with you (Opus). Nothing here is ever sent anywhere else.
 import { shortName } from '../places.js';
 export const FEED_FILE = 'journal.json';
-export const FEED_APPS = [['mandarin', 'Opus', '🗓️', 'shift notes'], ['sudachi', 'MyLibrary', '📚', 'what you thought of it'], ['orange', 'SinSet', '🦴', 'workout notes'], ['zest', 'Zest', '🍋', 'cooking notes'], ['clementine', 'Sudachi', '🫂', 'outings']];
+export const FEED_APPS = [['mandarin', 'Opus', 'castle', 'shift notes'], ['sudachi', 'MyLibrary', 'books', 'what you thought of it'], ['orange', 'SinSet', 'dumbbell', 'workout notes'], ['zest', 'Zest', 'lemon', 'cooking notes'], ['clementine', 'Sudachi', 'hug', 'outings']];
 export const appName = (id) => FEED_APPS.find(a => a[0] === id)?.[1] || id;
-export const appIcon = (id) => FEED_APPS.find(a => a[0] === id)?.[2] || '•';
+export const appIcon = (id) => FEED_APPS.find(a => a[0] === id)?.[2] || 'dot';
 const str = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').slice(0, n), names = (v) => [...new Set((Array.isArray(v) ? v : []).slice(0, 30).map(x => str(x, 80).trim()).filter(Boolean))];
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const link = (u) => { try { const x = new URL(String(u)); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };

@@ -25,9 +25,9 @@ export function eventFor(b, tz) {
   return { summary: b.title, description: 'Planned in Citrus.', start: { dateTime: iso(b.date, b.start), timeZone: tz }, end: { dateTime: iso(b.date, b.end), timeZone: tz },
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 10 }] }, extendedProperties: { private: { citrusId: b.id } } };
 }
-/** What to change on the Citrus calendar so it matches the accepted blocks between from and to. */
+/** What to change on the Citrus calendar so it matches the accepted blocks between from and to. `cal: false` stays inside Citrus (all learning does). */
 export function diff(s, existing, from, to) {
-  const want = live(s, 'blocks').filter((b) => (b.status === 'accepted' || b.status === 'done') && b.date >= keyOf(from) && b.date < keyOf(to));   // `to` is exclusive, like the events read
+  const want = live(s, 'blocks').filter((b) => (b.status === 'accepted' || b.status === 'done') && b.cal !== false && b.date >= keyOf(from) && b.date < keyOf(to));   // `to` is exclusive, like the events read
   const byId = new Map(); for (const e of existing || []) { const id = e.extendedProperties?.private?.citrusId; if (id) byId.set(id, e); }
   const create = [], update = [], remove = [];
   for (const b of want) {

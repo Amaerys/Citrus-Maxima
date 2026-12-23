@@ -1,10 +1,17 @@
 // Every small drawing of Citrus's own screens in one place, so a new set can replace them at once. Lines in the text's colour, 24 × 24.
 import { svg } from './util.js';
+import { signSvg } from './seventies.js';
 const P = {
   plus: 'M12 5v14M5 12h14', search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M15.500 15.500 20 20', mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6', stop: 'M7 7h10v10H7z',
   turn: 'M20 11.500a8 8 0 1 0-2.200 6M20 5.500v6h-6', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', right: 'M9 6l6 6-6 6', close: 'M6 6l12 12M18 6 6 18', check: 'M5 12.500 10 17.500 19.500 7', more: 'M5 12h.01M12 12h.01M19 12h.01',
   order: 'M8 4v16M8 4 4.500 7.500M8 4l3.500 3.500M16 20V4M16 20l-3.500-3.500M16 20l3.500-3.500', hide: 'M4 4l16 16M9.500 5.300A10 10 0 0 1 12 5c5 0 8.500 4 10 7a15 15 0 0 1-3 4M6.500 7.500A15 15 0 0 0 2 12c1.500 3 5 7 10 7a10 10 0 0 0 4.500-1M10 10a3 3 0 0 0 4 4', eye: 'M2 12c1.500-3 5-7 10-7s8.500 4 10 7c-1.500 3-5 7-10 7S3.500 15 2 12M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
   task: 'M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 17.500zM8 12.300l2.800 2.700L16 9.500', note: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5', journal: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 4v12', plan: 'M4 6h16M4 12h10M4 18h7M18 14v3l1.500 1.500', money: 'M3 7h18v11H3zM12 10a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5M6 10v.01M18 15v.01', date: 'M4 6h16v14H4zM4 10h16M8 3.500V8M16 3.500V8', habit: 'M12 21v-8M12 13c-5 0-7-3-7-7 5 0 7 3 7 7zM12 11c0-4 2-6.500 7-6.500 0 4.500-2 6.500-7 6.500', people: 'M9 5a3.200 3.200 0 1 0 0 6.400A3.200 3.200 0 0 0 9 5M3 19c0-3.500 2.500-5.500 6-5.500s6 2 6 5.500M16 5.500a3 3 0 0 1 0 5.700M17.500 14c2.200.600 3.500 2.300 3.500 5',
+  sleep: 'M3 18v-7M3 15h18v3M21 15v-1.500a3.500 3.500 0 0 0-3.500-3.500H10v5M6.500 12.300a1.600 1.600 0 1 0 0-3.200 1.600 1.600 0 0 0 0 3.200', eat: 'M7 3v7a2.500 2.500 0 0 0 5 0V3M9.500 3v18M17 21v-7M17 14c-2 0-2.500-3-2.500-5.500S15.500 3 17 3z',
+  leave: 'M4 12h15M13 6l6 6-6 6', learn: 'M3 5.500C6 4.500 9.500 5 12 7c2.500-2 6-2.500 9-1.500V19c-3-1-6.500-.5-9 1.500-2.500-2-6-2.500-9-1.500zM12 7v13.500', train: 'M3 9.500v5M6 7v10M18 7v10M21 9.500v5M6 12h12', rest: 'M5 9h11v4a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H15.500M8 3v3M12 3v3',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400', moon: 'M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z',
 };
 /** An icon by name, or null. Decoration: the word always stands beside it or in the button's label. */
 export const ico = (name, size = 20) => (P[name] ? svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': name === 'more' ? 3 : 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'ic', 'aria-hidden': 'true' }, svg('path', { d: P[name] })) : null);
+/** A picture of the Seventies print (seventies.js), by its name or by an emoji saved in your data: the data keeps the emoji, the screen shows the
+ *  drawing, and one that nothing stands for becomes a plain dot. With a label it speaks to a screen reader; beside words it is decoration. */
+export function art(x, size = 24, label = '') { const t = document.createElement('template'); t.innerHTML = signSvg(x || 'dot', { size, label }); return t.content.firstChild; }
