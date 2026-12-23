@@ -60,6 +60,7 @@ body > .search input { width: 100%; min-height: 40px; padding: 8px 12px; border-
 .sheet-x { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-weight: 800; }
 @media (min-width: 700px) { .sheet-bg { align-items: center; } .msheet { border-radius: var(--r); } .msheet .handle { display: none; } }
 html[data-ui="arcade"] .msheet, html[data-ui="arcade"] .sheet-x { border-radius: 0; }
+html[data-serif="on"] { --read: var(--serif); }
 html[data-serif="on"] .serif, html[data-serif="on"] textarea.write { font-family: var(--serif); }
 
 /* toasts with Undo (Mind's), above the bottom tabs */
@@ -355,8 +356,8 @@ html[data-serif="on"] .serif, html[data-serif="on"] textarea.write { font-family
 .gstep .gi {flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--orange-soft); font-size: 17px;}
 .gstep.done {opacity: .65;}
 .gstep.done .gi {background: var(--orange); color: var(--on-accent); font-weight: 800;}
-.prompt {font-family: var(--serif); font-size: 19px; line-height: 1.45; margin: 10px 0 4px; color: var(--text); font-style: italic;}
-.serif-prev {font-family: var(--serif); font-size: 14.5px; color: var(--muted);}
+.prompt {font-family: var(--read, var(--font)); font-size: 19px; line-height: 1.45; margin: 10px 0 4px; color: var(--text); font-style: italic;}
+.serif-prev {font-family: var(--read, var(--font)); font-size: 14.5px; color: var(--muted);}
 .otd-g {margin-top: 10px;}
 .otd-e {display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%; padding: 8px 10px; margin-top: 4px; border-radius: var(--rs); background: var(--card2); border: 1px solid transparent;}
 .otd-e:hover {border-color: var(--line2);}
@@ -382,7 +383,7 @@ html[data-serif="on"] .serif, html[data-serif="on"] textarea.write { font-family
 .weekstats {display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 12px; border-radius: var(--rs); background: var(--card2); margin: 8px 0; font-size: 13px; font-weight: 600;}
 label.check {display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin: -2px 0 8px;}
 .read {font-size: 15.5px; line-height: 1.6; overflow-wrap: anywhere;}
-.read.serif {font-family: var(--serif); font-size: 18px; line-height: 1.65;}
+.read.serif {font-family: var(--read, var(--font)); font-size: 18px; line-height: 1.65;}
 .read h4 {font-size: 14px; color: var(--muted);}
 .read p {margin: 0 0 10px;}
 .read blockquote {margin: 0 0 10px; padding: 4px 12px; border-left: 3px solid var(--orange); color: var(--muted);}
@@ -447,3 +448,6 @@ details.adv > summary {cursor: pointer; color: var(--muted); font-weight: 600; p
 /* mood and energy: five steps in one line, from low to high */
 .me-row { display: grid; grid-template-columns: 1fr; gap: 0 12px; } @media (min-width: 760px) { .me-row { grid-template-columns: 1fr 1fr; } }
 .me-row .seg { display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 18px; } .me-row .seg button { padding: 6px 0; min-width: 0; display: grid; place-items: center; } .me-w { font-weight: 600; color: var(--muted); margin-left: 6px; }
+/* the chosen step: a tint and a ring in the print's own orange, so the drawing keeps its colours; writing is never bold */
+.me-row .seg button.active, html[data-ui="paper"] .me-row .seg button.active { background: color-mix(in srgb, var(--orange) 20%, transparent); box-shadow: inset 0 0 0 2px var(--orange); color: inherit; }
+.field textarea, .sheet-bg textarea { font-weight: 500; }

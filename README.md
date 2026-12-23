@@ -25,6 +25,9 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.7.3 (23/12/2026)
+- The journal is written and read in the app's own font; the book face is a switch (Mind › More) and starts off. The chosen mood or energy has a soft tint and a ring.
+
 ## 3.7.2 (23/12/2026)
 - Mood and energy: five steps in one line on a phone, the word beside the title, a second press takes a mood back. "Dinner with Sam friday 8pm" is the coming Friday.
 

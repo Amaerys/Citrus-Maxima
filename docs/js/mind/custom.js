@@ -9,7 +9,7 @@ export const DEFAULTS = {
   start: 'today',
   tabs: { hidden: [], order: TABS.map(t => t[0]) },
   day: { wake: 8 * 60, late: 23 * 60 },
-  journal: { prompts: true, onThisDay: true, voice: 'en-GB', serif: true, defaultMethod: 'journal', feedsOff: [] },
+  journal: { prompts: true, onThisDay: true, voice: 'en-GB', serif: false, defaultMethod: 'journal', feedsOff: [] },
   today: { sections: { order: [], hidden: [] } },
   look: { accent: 'bergamot', shape: 'bubbly', density: 'comfy', fun: true },
 };
@@ -27,7 +27,7 @@ export function custom(s) {
     start: ids(TABS).includes(c.start) && !hidden.includes(c.start) ? c.start : 'today',
     tabs: { hidden, order },
     day: { wake: num(dy.wake, 4 * 60, 14 * 60, 480), late: num(dy.late, 18 * 60, 26 * 60, 1380) },
-    journal: { prompts: j.prompts !== false, onThisDay: j.onThisDay !== false, voice: ids(VOICE_LANGS).includes(j.voice) ? j.voice : 'en-GB', serif: j.serif !== false, defaultMethod: METHOD_IDS.includes(j.defaultMethod) ? j.defaultMethod : 'journal', feedsOff: arr(j.feedsOff, FEED_APPS.map(a => a[0])) },
+    journal: { prompts: j.prompts !== false, onThisDay: j.onThisDay !== false, voice: ids(VOICE_LANGS).includes(j.voice) ? j.voice : 'en-GB', serif: j.serif === true, defaultMethod: METHOD_IDS.includes(j.defaultMethod) ? j.defaultMethod : 'journal', feedsOff: arr(j.feedsOff, FEED_APPS.map(a => a[0])) },
     today: { sections: { order: [...so, ...ids(SECTIONS).filter(x => !so.includes(x))], hidden: arr(c.today?.sections?.hidden, ids(SECTIONS)) } },
     look: { accent: ids(ACCENTS).includes(l.accent) ? l.accent : 'bergamot', shape: ['bubbly', 'classic'].includes(l.shape) ? l.shape : 'bubbly', density: ['comfy', 'compact'].includes(l.density) ? l.density : 'comfy', fun: l.fun !== false },
   };
