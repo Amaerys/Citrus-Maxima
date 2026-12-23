@@ -22,3 +22,5 @@ A static app with no server and no build step: `docs/` is the site. Data lives i
 One Google client serves every app. It needs `https://citrus.citrusgrove.dev` under "Authorized JavaScript origins" and `https://citrus.citrusgrove.dev/` under "Authorized redirect URIs".
 
 Version 2 (rota parser, team, career and their tests) is in the history, at commit 91aa160.
+
+Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
