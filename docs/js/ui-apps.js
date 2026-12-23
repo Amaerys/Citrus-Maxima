@@ -1,12 +1,13 @@
-// Apps: every app as a planet round the pomelo (its own logo; brighter when it reports, a badge when it waits on you), the chosen
-// app's card (what it says today, its shortcuts, what it asks and waits on, its numbers), then the whole family by area.
+// Apps: every app as a planet round the pomelo (its own logo; brighter when it reports, a badge when it waits on you), then one row per
+// app: what it says today and Open. A press on a planet or a row shows the rest. You choose which apps show and in what order.
 import { h, svg, ago, keyOf } from './util.js';
 import { rt, model } from './sync.js';
 import * as SH from './shifts.js';
 import * as SS from './status.js';
-import { familyApps, directory } from './registry.js';
+import { familyApps } from './registry.js';
 import { pomelo, appLogo } from './logo.js';
-import { card, title, btn, chip, openApp } from './ui.js';
+import { card, btn, chip, openApp } from './ui.js';
+import { folds, chosen, arrangeBtn } from './cards.js';
 import { inboxCard } from './ui-today.js';
 
 /** What an app says about itself in one line; Opus in the words of your shift, never its code. */
@@ -36,31 +37,31 @@ function constellation(apps, pick) {
   return svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'constellation', 'aria-hidden': 'true' }, ...L.rings.map(([rx, ry]) => svg('ellipse', { cx: CX, cy: CY, rx, ry, class: 'orbit' })), ...nodes.map((n) => n[0]), core, ...nodes.map((n) => n[1]));
 }
 function detail(id) {
-  const st = rt.statuses[id], a = familyApps().find((x) => x.id === id), m = SS.meta(id, st), age = SS.ageMin(st);
-  const info = st ? SS.lines(st) : { lines: [] };
-  return card({ class: 'app-detail', id: 'app-panel', role: 'tabpanel', style: { '--c': m.color } },
-    h('div', { class: 'ad-head' }, appLogo(m, 44), h('div', { class: 'grow' }, h('h2', {}, m.name), h('div', { class: 'tiny dim' }, a?.blurb || ''), h('div', { class: `tiny ${age != null && age < 2160 ? 'ok-t' : 'dim'}` }, st ? `Last sync ${ago(Date.now() - Date.parse(st.updatedAt))}${st.version ? `, on ${st.version}` : ''}` : 'Not reporting yet')), btn('Open', () => openApp(id), 'primary')),
-    SS.also(st) ? h('div', {}, h('a', { class: 'tiny', href: SS.also(st).url, target: '_blank', rel: 'noopener' }, SS.also(st).label)) : null,
-    st?.summary && id !== 'mandarin' ? h('p', { class: 'small' }, st.summary) : null,
-    info.lines.length ? h('ul', { class: 'lines' }, ...info.lines.map((l) => h('li', {}, l))) : null,
-    st?.actions?.length ? [h('div', { class: 'sub-h' }, 'Jump straight in'), h('div', { class: 'row wrap' }, ...st.actions.map((x) => btn(`${x.label}${x.minutes ? ` · ${x.minutes}m` : ''}`, () => openApp(id, x.url), 'sm')))] : null,
-    st?.asks?.length ? [h('div', { class: 'sub-h' }, 'Asking for time'), ...st.asks.slice(0, 5).map((x) => h('div', { class: 'small' }, `${x.date.slice(8)}/${x.date.slice(5, 7)} · ${x.title} · ${x.minutes} min`))] : null,
-    st?.pending?.length ? [h('div', { class: 'sub-h' }, 'Waiting on you'), h('div', { class: 'chips' }, ...st.pending.map((p) => chip(p, 'soft')))] : null,
-    st?.metrics?.length ? [h('div', { class: 'sub-h' }, 'Numbers'), h('div', { class: 'chips' }, ...st.metrics.map((x) => chip(`${x.label} ${Math.round(x.value * 10) / 10}${x.goal != null && x.goal > 0 ? `/${x.goal}` : ''}${x.unit && x.unit.length < 5 ? ` ${x.unit}` : ''}`)))] : null,
-    !st ? h('p', { class: 'small dim' }, `Open ${m.name} once and sign in with Google. It writes its status to Drive and Citrus picks it up here.`) : null);
+  const st = rt.statuses[id], a = familyApps().find((x) => x.id === id), m = SS.meta(id, st), info = st ? SS.lines(st) : { lines: [] }, part = (name, ...kids) => [h('div', { class: 'sub-h' }, name), ...kids];
+  if (!st) return h('div', { class: 'ap-in' }, h('p', { class: 'small dim' }, `${a?.blurb || ''}. Open ${m.name} once and sign in there: what it has to say then shows here.`));
+  const nums = (st.metrics || []).filter((x) => +x.value > 0);
+  return h('div', { class: 'ap-in' },
+    info.lines.length ? h('ul', { class: 'lines' }, ...info.lines.map((l) => h('li', {}, l))) : st.summary && id !== 'mandarin' ? h('p', { class: 'small' }, st.summary) : null,
+    st.pending?.length ? part('Waiting on you', h('div', { class: 'chips' }, ...st.pending.map((p) => chip(p, 'soft')))) : null,
+    st.actions?.length ? part('Jump straight in', h('div', { class: 'row wrap' }, ...st.actions.map((x) => btn(`${x.label}${x.minutes ? ` · ${x.minutes} min` : ''}`, () => openApp(id, x.url), 'sm')))) : null,
+    st.asks?.length ? part('Asking for time', ...st.asks.slice(0, 5).map((x) => h('div', { class: 'small' }, `${x.date.slice(8)}/${x.date.slice(5, 7)} · ${x.title} · ${x.minutes} min`))) : null,
+    nums.length ? part('Numbers', h('div', { class: 'chips' }, ...nums.map((x) => chip(`${x.label} ${Math.round(x.value * 10) / 10}${x.unit && x.unit.length < 5 ? ` ${x.unit}` : ''}`)))) : null,
+    SS.also(st) ? h('div', {}, h('a', { class: 'small', href: SS.also(st).url, target: '_blank', rel: 'noopener' }, SS.also(st).label)) : null,
+    h('p', { class: 'tiny dim' }, `Last told Citrus ${ago(Date.now() - Date.parse(st.updatedAt))}${st.version ? `, version ${st.version}` : ''}`));
+}
+/** One app, one row: what it says today and a button to open it. A press shows the rest under it. */
+function appRow(a, pick) {
+  const st = rt.statuses[a.id], m = SS.meta(a.id, st), on = ui.sel === a.id, wait = (st?.pending?.length || 0) + (st?.inbox?.length || 0), first = st && !SS.isStale(st) ? SS.lines(st).lines[0] : '', say = st ? first || sayOf(a.id, st) || a.blurb : a.blurb;
+  return h('div', { class: `apr ${on ? 'on' : ''} ${st ? '' : 'quiet'}`, id: `ap-${a.id}`, style: { '--c': m.color } },
+    h('div', { class: 'ap-row' }, h('button', { type: 'button', class: 'an-row', 'aria-expanded': String(on), onClick: () => pick(on ? '' : a.id) }, appLogo(m, 34), h('span', { class: 'grow' }, h('b', {}, m.name, wait ? h('span', { class: 'ap-n', 'aria-label': `${wait} waiting` }, String(wait)) : null), on ? null : h('span', { class: 'an-t ap-say' }, say))), btn('Open', () => openApp(a.id), on ? 'primary' : 'ghost')),
+    on ? detail(a.id) : null);
 }
 export function renderApps(rerender) {
-  const apps = familyApps();
-  if (!apps.some((a) => a.id === ui.sel)) { const ranked = apps.filter((a) => rt.statuses[a.id]).sort((x, y) => SS.lines(rt.statuses[y.id]).score - SS.lines(rt.statuses[x.id]).score); ui.sel = ranked[0]?.id || apps[0].id; }
-  const pick = (id) => { ui.sel = id; rerender(); requestAnimationFrame(() => document.getElementById('app-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })); };
-  const reporting = apps.filter((a) => { const g = SS.ageMin(rt.statuses[a.id]); return g != null && g < 36 * 60; }).length;
-  const tabs = h('div', { class: 'chips app-chips', role: 'tablist', 'aria-label': 'Your apps' }, ...apps.map((a) => { const m = SS.meta(a.id, rt.statuses[a.id]); return h('button', { type: 'button', role: 'tab', class: `appchip ${ui.sel === a.id ? 'on' : ''} ${rt.statuses[a.id] ? '' : 'quiet'}`, 'aria-selected': String(ui.sel === a.id), style: { '--c': m.color }, onClick: () => pick(a.id) }, appLogo(m, 18), m.name); }));
+  const apps = chosen('apps-list', familyApps()), news = (a) => { const g = SS.ageMin(rt.statuses[a.id]); return g != null && g < 36 * 60; }, quiet = apps.filter((a) => !news(a));
+  const pick = (id) => { ui.sel = id; rerender(); if (id) requestAnimationFrame(() => document.getElementById(`ap-${id}`)?.scrollIntoView({ behavior: getComputedStyle(document.documentElement).scrollBehavior === 'auto' ? 'auto' : 'smooth', block: 'nearest' })); };
   return [
-    card({ class: 'constel' }, h('div', { class: 'stats' }, h('div', {}, h('b', {}, `${reporting}/${apps.length}`), h('span', {}, 'reporting')), h('div', {}, h('b', {}, String(Object.values(rt.statuses).reduce((t, s) => t + (s.pending?.length || 0), 0) || '–')), h('span', {}, 'waiting on you'))), constellation(apps, pick), tabs),
-    detail(ui.sel),
-    inboxCard(30),
-    card({ class: 'dir' }, title('All your apps'), ...directory().map((ar) => h('div', { class: 'dir-area' }, h('div', { class: 'tiny dim' }, ar.title),
-      h('div', { class: 'dir-grid' }, ...ar.apps.map((a) => { const st = rt.statuses[a.id], m = SS.meta(a.id, st);
-        return h('button', { type: 'button', class: `dir-app ${st ? 'live' : 'quiet'}`, style: { '--c': m.color }, onClick: () => openApp(a.id) }, appLogo(m, 30), h('span', { class: 'grow' }, h('b', {}, m.name), h('span', { class: 'tiny dim' }, st ? (sayOf(a.id, st) || a.blurb).slice(0, 70) : `${a.blurb} · not reporting yet`))); }))))),
+    ...folds('apps', [{ id: 'map', name: 'The map', el: card({ class: 'constel' }, constellation(apps, pick), h('p', { class: 'small dim center' }, !quiet.length ? 'Every app has told Citrus its news today.' : quiet.length > 4 ? `${apps.length - quiet.length} of ${apps.length} apps have told Citrus their news lately.` : `Nothing new lately from ${quiet.map((a) => a.name).join(', ')}.`)) }]),
+    card({ class: 'apps-list' }, ...apps.map((a) => appRow(a, pick))), arrangeBtn('apps-list'),
+    ...folds('apps', [{ id: 'sent', name: 'Sent to you', el: inboxCard(30) }]),
   ];
 }

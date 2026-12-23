@@ -86,7 +86,7 @@ main { padding: 14px 14px 150px; max-width: 760px; margin: 0 auto; }
   main { max-width: none; padding: 20px 28px 40px; }
   .view { max-width: 980px; margin: 0 auto; }
   .view-today, .view-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
-  .view-today > h1, .view-today > .hero, .view-today > .more, .view-today > .empty, .view-apps > h1, .view-apps > .constel, .view-apps > .dir { grid-column: 1 / -1; }
+  .view-today > h1, .view-today > .hero, .view-today > .more, .view-today > .empty, .view-apps > h1, .view-apps > .constel, .view-apps > .apps-list, .view-apps > .arr-btn { grid-column: 1 / -1; }
 }
 /* wide cockpit (Steam Deck + monitor): Today | Plan | Apps side by side */
 .cockpit { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 20px; align-items: start; }
@@ -107,7 +107,7 @@ html[data-ui="arcade"] .view > h1::after { border-radius: 0; height: 6px; backgr
 .view > .card:nth-of-type(8n+4), .ck-col > .card:nth-of-type(8n+4) { --fold: var(--seg4); } .view > .card:nth-of-type(8n+5), .ck-col > .card:nth-of-type(8n+5) { --fold: var(--seg5); }
 .view > .card:nth-of-type(8n+6), .ck-col > .card:nth-of-type(8n+6) { --fold: var(--seg6); } .view > .card:nth-of-type(8n+7), .ck-col > .card:nth-of-type(8n+7) { --fold: var(--seg7); }
 .view > .card:nth-of-type(8n), .ck-col > .card:nth-of-type(8n) { --fold: var(--seg8); }
-.card.app-card, .card.app-detail { --fold: var(--c); }
+.card.app-card { --fold: var(--c); }
 html[data-ui="arcade"] .card::before { border-radius: 0; }
 .card-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding-right: 14px; }
 .card-h h2 { flex: 1; min-width: 0; font-size: 1.04em; font-weight: 800; }
@@ -235,18 +235,6 @@ details.more[open] > summary { margin-bottom: 14px; }
 .constellation .badge { fill: var(--seg8); stroke: var(--card); stroke-width: 2; }
 .constellation .badge-t { fill: #fff; font: 800 10px var(--font); }
 .constellation .emo { pointer-events: none; fill: var(--text); font-weight: 700; }
-.app-chips { margin-top: 6px; }
-.appchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); font-weight: 700; font-size: .85em; cursor: pointer; min-height: 34px; }
-.appchip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 20%, var(--card2)); }
-.appchip.quiet { opacity: .6; }
-.app-detail { border-top: 4px solid var(--c); }
-.ad-head { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; padding-right: 14px; }
-.dir-area { margin: 10px 0; }
-.dir-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 6px; }
-.dir-app { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--card2); cursor: pointer; text-align: left; font-weight: 700; font-size: .88em; min-width: 0; }
-.dir-app span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.dir-app.live { border-color: color-mix(in srgb, var(--c) 55%, var(--line)); }
-.dir-app.quiet { opacity: .7; }
 
 /* ---- banner, sheets, toast ---- */
 .banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 14px 0; padding: 12px 14px; border-radius: var(--r); background: color-mix(in srgb, var(--seg1) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--seg1) 45%, var(--line)); font-weight: 600; }
@@ -271,9 +259,6 @@ html[data-motion="off"] *, html[data-motion="off"] *::before { animation: none !
 .blk .btn { flex: none; }
 @media (max-width: 420px) { .blk { flex-wrap: wrap; } .blk .t { width: 100%; } }
 /* directory tiles: name on its own line, the blurb under it */
-.dir-app .grow b, .dir-app .grow .tiny { display: block; }
-.dir-app .grow .tiny { font-weight: 600; line-height: 1.3; margin-top: 2px; }
-.dir-app span:last-child { overflow: visible; }
 /* 3.2: goals changed, dates, quiet apps, a toast with one action */
 #toast { display: flex; align-items: center; gap: 12px; }
 #toast.show { pointer-events: auto; }
@@ -351,3 +336,20 @@ html[data-ui="arcade"] .bx-fab, html[data-ui="arcade"] .bx-bar { border-radius: 
 :root { --art-n: #8f4a39; --art-m: #b9415d; --art-b: #c25a38; --art-d: #64945f; --art-t: #4d9f94; } html[data-theme="light"] { --art-n: #6b2f26; --art-m: #a12b45; --art-b: #a8442a; --art-d: #4c7a4a; --art-t: #3f8f86; }
 .art { flex: none; display: block; } .ap, .with-art { display: inline-flex; align-items: center; gap: 8px; } .with-art { display: flex; } .msub .art { display: inline-block; vertical-align: -3px; } .small > .art { display: inline-block; vertical-align: -6px; } .mtitle > .art { display: inline-block; vertical-align: -6px; margin-right: 8px; } .mood .art, .mdot .art { margin: 0 auto; }
 .pic-btn { width: 50px; height: 50px; display: grid; place-items: center; flex: none; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card2); color: var(--muted); cursor: pointer; } .pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; margin: 8px 0; } .pic-grid[hidden] { display: none; } .pic-grid button { min-height: 50px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: var(--card2); color: inherit; cursor: pointer; } .pic-grid button:hover { outline: 2px solid var(--orange); } .pic-grid .pic-none { font-size: .85em; }
+/* the road to Germany, patterns, money and dates (3.7) */
+.rd-now { display: flex; gap: 10px 26px; flex-wrap: wrap; margin: 2px 0 14px; } .rd-now b { display: block; font-size: 1.7em; line-height: 1.1; font-variant-numeric: tabular-nums; } .rd-now span { color: var(--muted); font-size: .88em; }
+.rd-l { padding: 12px 0; border-top: 1px solid var(--line); } .rd-l .bar { display: block; margin: 7px 0 6px; } .rd-id { font-size: 1.15em; min-width: 34px; } .rd-l.ok .bar i { background: var(--ok, var(--tab)); }
+.rd-deck { padding: 10px 0 14px; } .rd-lv { display: grid; gap: 6px; margin-top: 8px; } .rd-lv > div { display: flex; flex-direction: column; gap: 4px; align-items: center; color: var(--muted); } .rd-lv > .on { color: inherit; font-weight: 800; }
+.rd-b { position: relative; display: block; width: 100%; height: 12px; border-radius: 6px; overflow: hidden; background: var(--card2); } .rd-b i, .rd-b b { position: absolute; inset: 0 auto 0 0; background: var(--tab); } .rd-b i { opacity: .4; }
+.rd-row { display: flex; align-items: flex-start; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); } .rd-row .grow { padding: 9px 0; min-width: 0; } .rd-row.done .dl-n { font-weight: 500; color: var(--muted); }
+.rd-tick { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--on-accent); cursor: pointer; display: grid; place-items: center; position: relative; margin-left: -8px; } .rd-tick::before { content: ''; position: absolute; width: 24px; height: 24px; border: 2px solid var(--dim); border-radius: 7px; } .rd-tick[aria-checked=true]::before { background: var(--tab); border-color: var(--tab); } .rd-tick svg { position: relative; }
+.pt-r { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.md .dt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .md .dt .grow { min-width: 0; overflow-wrap: anywhere; }
+.md h3 { margin: 16px 0 6px; font-size: 1em; } .md-s, .md-i { display: flex; gap: 12px; align-items: baseline; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; } .md-i { min-height: 44px; cursor: pointer; padding-left: 14px; font-size: .94em; } .md summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.md-open { margin: 0 0 12px; background: var(--card); border-radius: 14px; }
+/* the apps, one row each */
+.apps-list { padding-top: 6px; padding-bottom: 6px; } .apr { border-top: 1px solid var(--line); } .apr:first-of-type { border-top: 0; } .apr.quiet .grow { opacity: .75; } .ap-row { display: flex; align-items: center; gap: 8px; } .ap-row .an-row { flex: 1; min-width: 0; } .ap-row .btn { flex: none; }
+.ap-say { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .ap-in { padding: 2px 0 16px 46px; } .ap-n { display: inline-block; min-width: 20px; margin-left: 8px; padding: 0 6px; border-radius: 99px; background: var(--seg8); color: #fff; font-size: .78em; line-height: 20px; text-align: center; }
+.view-apps .arr-btn { justify-self: center; margin: 0 auto 14px; display: flex; } @media (max-width: 480px) { .ap-in { padding-left: 0; } }
+/* the turned corner means "this folds": a card that does not fold has none */
+.card:not(.can-fold)::before { display: none; }

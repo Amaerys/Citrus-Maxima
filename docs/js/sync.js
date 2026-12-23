@@ -1,5 +1,6 @@
 // The runtime: Citrus's state in memory (saved on the device at once, to Drive a few seconds later), the per-device caches
 // (every app's status, your shifts from Opus, calendar events, reviews), and one full sync pass. One sync at a time (Web Lock).
+import { remember } from './road.js';
 import * as G from './google.js';
 import * as ST from './store.js';
 import * as SH from './shifts.js';
@@ -143,7 +144,7 @@ export async function syncAll({ manual = false, light = false } = {}) {
       // 3. write back: state, plan.json, the Citrus calendar
       if (rt.dirty) await step('save', async () => { const f = await G.putJson(rt.citrusFolder, ST.REMOTE_NAME, ST.prune(rt.s)); rt.files[f.id] = f.modifiedTime; rt.dirty = false; try { localStorage.removeItem('citrus.dirty'); } catch {} });
       // the one box: what the apps have answered, then what still has to reach them
-      { const m = OUT.confirm(rt.more, rt.statuses); if (m !== rt.more) { rt.more = m; MO.save(m); rt.moreDirty = true; } }
+      { const m = remember(OUT.confirm(rt.more, rt.statuses), rt.statuses); if (m !== rt.more) { rt.more = m; MO.save(m); rt.moreDirty = true; } }
       if (rt.moreDirty) await step('second file', async () => { const f = await G.putJson(rt.citrusFolder, MO.FILE, MO.prune(rt.more)); rt.files[f.id] = f.modifiedTime; rt.moreDirty = false; try { localStorage.removeItem('citrus.more.dirty'); } catch {} });
       { const o = OUT.file(rt.more, rt.statuses), sig = JSON.stringify(o.items); if (sig !== ST.cacheGet('outboxSig', '[]')) await step('hand-over', async () => { await G.putJson(rt.citrusFolder, OUT.FILE, o); ST.cacheSet('outboxSig', sig); }); }
       { const m = MS.get(); if (factsList(m).length || Object.keys(m.deleted || {}).some((k) => k.startsWith('fact:'))) await step('people', () => G.putJson(rt.citrusFolder, FACTS_FILE, factsFile(m))); }

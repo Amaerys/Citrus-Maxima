@@ -94,10 +94,16 @@ export function renderJournal() {
   const s = S(), list = J.entriesList(s);
   const seg = h('div', { class: 'seg', role: 'tablist' }, [['entries', 'Entries'], ['calendar', 'Calendar'], ['trends', 'Trends'], ['marks', 'People & tags']].map(([k, l]) => h('button', { role: 'tab', class: ui.seg === k ? 'active' : '', 'aria-selected': String(ui.seg === k), onClick: () => { ui.seg = k; ctx.render(); } }, l)));
   const body = { entries: entriesView, calendar: calendarView, trends: trendsView, marks: marksView }[ui.seg]();
-  return [h('div', { class: 'pg-head' }, h('h1', {}, 'Journal'), h('div', { class: 'small muted' }, list.length ? `${plural(list.length, 'entry', 'entries')}${LK.isOn() ? ' · locked when you leave' : ''}` : 'A private place to think')),
+  return [h('div', { class: 'pg-head' }, h('h1', {}, 'Journal'), h('div', { class: 'small muted' }, list.length ? `${plural(list.length, 'entry', 'entries')}${LK.isOn() ? ' · locked when you leave' : ''}` : '')),
+    LK.isOn() ? h('button', { type: 'button', class: 'btn sm ghost', style: { margin: '0 0 12px' }, onClick: () => { LK.lockNow(); ctx.render(); } }, 'Lock now') : null,
     pageCard(), onThisDayCard(), h('div', { class: 'segbar' }, seg), body,
-    feedsCard(), list.length || notes().length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Take it with you'), h('div', { class: 'small muted' }, 'Your whole journal as one Markdown file (opens in any notes app), or as a PDF to keep or print.'),
-      h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => exportSheet() }, 'Export'), LK.isOn() ? h('button', { class: 'btn sm ghost', onClick: () => { LK.lockNow(); ctx.render(); } }, 'Lock now') : null)) : null];
+  ];
+}
+/** For the folded part at the end of the journal: whose notes show, and taking it all with you. */
+export function journalMore() {
+  if (!ctx.journalOpen()) return []; const list = J.entriesList(S());
+  return [feedsCard(), list.length || notes().length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'Take it with you'), h('div', { class: 'small muted' }, 'Your whole journal as text for any notes app, or as a PDF.'),
+      h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => exportSheet() }, 'Export'))) : null];
 }
 function entriesView() {
   const s = S(), all = J.entriesList(s), nts = notes(), f = ui.f;
@@ -110,7 +116,7 @@ function entriesView() {
   const on = ['person', 'place', 'mood', 'month', 'tag'].filter(k => f[k]);
   const filters = ui.more || on.length ? h('div', { class: 'feed-filters' }, pickOne('person', 'Anyone', c.people), pickOne('place', 'Any place', c.places), pickOne('mood', 'Any mood', c.moods, m => J.MOOD_WORDS[m - 1]), pickOne('month', 'Any month', c.months, m => `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}`), f.tag ? h('span', { class: 'chip sel' }, `#${f.tag}`) : null, on.length ? h('button', { type: 'button', class: 'btn sm ghost', onClick: () => { ui.f = f.app ? { app: f.app } : {}; ui.more = false; ctx.render(); } }, 'Clear') : null) : null;
   const byMonth = {}; for (const r of rows.slice(0, 200)) (byMonth[r.date.slice(0, 7)] ||= []).push(r);
-  return [h('div', { class: 'card slim' }, h('div', { class: 'row' }, inp, h('button', { type: 'button', class: `btn sm ${on.length ? '' : 'ghost'}`, 'aria-expanded': String(!!filters), onClick: () => { ui.more = !ui.more; ctx.render(); } }, 'Filter')), apps, filters),
+  return [h('div', { class: 'jr-bar' }, h('div', { class: 'row' }, inp, h('button', { type: 'button', class: `btn sm ${on.length ? '' : 'ghost'}`, 'aria-expanded': String(!!filters), onClick: () => { ui.more = !ui.more; ctx.render(); } }, 'Filter')), apps, filters),
     !rows.length ? h('div', { class: 'card empty small' }, 'Nothing matches.') : null,
     ...Object.entries(byMonth).map(([ym, l]) => h('div', { class: 'card' }, h('div', { class: 'title' }, `${MONTHS[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`), h('div', { class: 'mlist' }, l.map(r => (r.kind === 'page' ? entryRow(r.e) : noteRow(r.e)))))),
     rows.length > 200 ? h('p', { class: 'tiny dim center' }, `The newest 200 of ${rows.length}. Search or filter to find older ones.`) : null];

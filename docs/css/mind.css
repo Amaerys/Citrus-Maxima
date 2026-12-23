@@ -24,7 +24,7 @@ html[data-ui="arcade"] { --rs: 0px; }
 
 /* bridges: Bergamot's names for things Citrus already has */
 .mind .muted, .sheet-bg .muted, body > .search .muted { color: var(--muted); }
-.mind .card .title, .sheet-bg .card .title { font-size: .9em; color: var(--muted); margin-bottom: 10px; font-weight: 700; padding-right: 14px; }
+.mind .card .title, .sheet-bg .card .title { font-size: 1.05em; margin-bottom: 10px; font-weight: 800; padding-right: 14px; }
 .seg button.active { background: var(--tab); color: var(--on-accent); }
 html[data-ui="paper"] .seg button.active { color: #fff; }
 .seg.wrap { flex-wrap: wrap; border-radius: 16px; }
@@ -441,3 +441,6 @@ details.adv > summary {cursor: pointer; color: var(--muted); font-weight: 600; p
 
 .segbar { max-width: 100%; } @media (max-width: 420px) { .segbar .seg { display: flex; max-width: 100%; } .segbar .seg button { flex: 1 1 auto; min-width: 0; padding-left: 5px; padding-right: 5px; font-size: 13px; } }
 .ask { display: flex; align-items: flex-start; gap: 4px; } .ask .prompt { min-width: 0; } .ask .btn { flex: none; margin-top: 6px; color: var(--muted); }
+/* 3.7: one row on top on a phone, no card round a search box */
+.jr-bar { margin: 0 0 14px; } .mind .pg-head .small:empty { display: none; } .mind .pg-head:has(> .small:empty:only-child) { margin: 0; }
+@media (max-width: 520px) { .mind-top { flex-wrap: nowrap; } .mind-top .seg button { padding-inline: 11px; } .mind-find, .mind-top .mind-w { display: none; } }

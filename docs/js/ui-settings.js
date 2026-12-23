@@ -4,6 +4,8 @@ import * as G from './google.js';
 import * as ST from './store.js';
 import { rt, update, syncAll, organiseNow } from './sync.js';
 import { card, title, btn, chip, field, input, select, seg } from './ui.js';
+import { hint } from './hint.js';
+import { folds } from './cards.js';
 import { backupCard } from './ui-backup.js';
 import { VERSION } from './version.js';
 
@@ -26,39 +28,38 @@ export function renderSettings(rerender) {
   if (signed && !cals) { cals = []; G.calendars().then((c) => { cals = c; rerender(); }).catch(() => { cals = null; }); }
   const chosen = ST.setting(s, 'calendars') || ['primary'];
   const org = rt.organiseReport;
-  return [
-    card({}, title('Google'), h('p', { class: 'small' }, signed ? `Signed in · syncs every few minutes${rt.lastSync ? ` · last ${ago(Date.now() - rt.lastSync)}` : ''}` : G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in once: Citrus reads your apps from Drive and plans on your calendar.'),
+  const g = card({}, title('Google'), h('p', { class: 'small' }, signed ? `Signed in · syncs every few minutes${rt.lastSync ? ` · last ${ago(Date.now() - rt.lastSync)}` : ''}` : G.wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Sign in once: Citrus reads your apps from Drive and plans on your calendar.'),
       G.problem && !signed ? h('p', { class: 'small warn', role: 'alert' }, G.problem) : null,
       h('div', { class: 'row wrap acts' }, signed ? btn('Sync now', () => syncAll({ manual: true }).then((r) => toast(r?.problems?.length ? `Synced with ${r.problems.length} problem(s)` : 'Synced')), 'primary') : btn('Sign in with Google', () => enter(), 'primary'),
         signed ? btn('Sign out', () => { G.signOut(); rerender(); }, 'ghost') : null),
       signed ? null : h('details', { class: 'other-way' }, h('summary', { class: 'small' }, 'It doesn’t work'),
         h('div', { class: 'row wrap acts' }, btn('Pick another Google account', () => enter({ account: true }), 'sm'), G.standalone() ? btn('Try a small window instead', () => enter({ redirect: false }), 'sm') : btn('Use the whole page instead', () => enter({ redirect: true }), 'sm')),
         h('p', { class: 'tiny dim' }, 'Your data stays on this device either way.')),
-      rt.problems?.length ? h('ul', { class: 'tiny warn' }, ...rt.problems.slice(0, 6).map((p) => h('li', {}, p))) : null),
-    card({}, title('Look on this device'),
+      rt.problems?.length ? h('ul', { class: 'tiny warn' }, ...rt.problems.slice(0, 6).map((p) => h('li', {}, p))) : null);
+  const look = card({}, title('Look on this device'),
       field('Interface', seg([['rainbow', 'Rainbow'], ['paper', 'Paper'], ['arcade', 'Arcade']], u.ui, (v) => { setUi({ ui: v }); rerender(); }, 'Interface')),
       field('Text size', seg([['small', 'S'], ['normal', 'M'], ['large', 'L']], u.size, (v) => { setUi({ size: v }); rerender(); }, 'Text size')),
-      h('label', { class: 'tog' }, h('input', { type: 'checkbox', checked: u.motion ? true : null, onChange: (e) => setUi({ motion: e.target.checked }) }), h('span', {}, 'Motion (the orbiting pip, gentle transitions)'))),
-    card({}, title('How Citrus plans'), h('p', { class: 'tiny dim' }, 'Synced to all your devices. Suggestions never go on your plan until you accept them.'),
-      h('div', { class: 'grid2' }, timeIn('wake', 'Day starts'), timeIn('sleep', 'Bedtime'), timeIn('postNightWake', 'After a night, nothing before'), numIn('buffer', 'Kept clear around a shift (min)', 0, 180, 15), numIn('shiftDayMax', 'Most planned on a shift day (min)', 0, 240, 15),
-        field('Days ahead', select([[3, '3'], [7, '7'], [10, '10']], ST.setting(s, 'planDays'), (v) => set('planDays', +v))))),
-    card({}, title('Calendar'), toggle('pushCalendar', 'Put accepted blocks on a “Citrus” calendar (moved and removed with the plan)'),
-      h('label', { class: 'tog' }, h('input', { type: 'checkbox', checked: ST.setting(s, 'pushDates') ? true : null, onChange: (e) => { set('pushDates', e.target.checked); document.dispatchEvent(new Event('citrus:sync')); } }), h('span', {}, 'Put your apps’ dates there too (papers, licences, car, birthdays), with reminders')),
+      h('label', { class: 'tog' }, h('input', { type: 'checkbox', checked: u.motion ? true : null, onChange: (e) => setUi({ motion: e.target.checked }) }), h('span', {}, 'Things move a little')));
+  const times = card({}, title('Your usual times', hint('How Citrus uses these', 'The same on all your devices. A suggestion never goes on your plan until you keep it.')),
+      h('div', { class: 'grid2' }, timeIn('wake', 'Day starts'), timeIn('sleep', 'Bedtime'), timeIn('postNightWake', 'After a night, nothing before'), numIn('buffer', 'Free around a shift (min)', 0, 180, 15), numIn('shiftDayMax', 'Most planned on a shift day (min)', 0, 240, 15),
+        field('Days ahead', select([[3, '3'], [7, '7'], [10, '10']], ST.setting(s, 'planDays'), (v) => set('planDays', +v)))));
+  const cal = card({}, title('Calendar'), toggle('pushCalendar', 'Put what I keep on a calendar called “Citrus”'),
+      h('label', { class: 'tog' }, h('input', { type: 'checkbox', checked: ST.setting(s, 'pushDates') ? true : null, onChange: (e) => { set('pushDates', e.target.checked); document.dispatchEvent(new Event('citrus:sync')); } }), h('span', {}, 'Put my apps’ dates there too, with reminders')),
       h('div', { class: 'sub-h' }, 'Read for busy time'),
       cals?.length ? h('div', { class: 'cal-list' }, ...cals.filter((c) => c.summary !== 'Citrus').map((c) => h('label', { class: 'tog' }, h('input', { type: 'checkbox', checked: chosen.includes(c.id) || (c.primary && chosen.includes('primary')) ? true : null, onChange: (e) => { const id = c.primary ? 'primary' : c.id; set('calendars', e.target.checked ? [...new Set([...chosen, id])] : chosen.filter((x) => x !== id)); } }), h('span', {}, c.summary || c.id))))
-        : h('p', { class: 'small dim' }, signed ? 'Loading your calendars…' : 'Sign in to choose calendars.')),
-    card({}, title('Notifications'), toggle('notify', 'Only what matters: your morning brief and a block about to start'),
+        : h('p', { class: 'small dim' }, signed ? 'Loading your calendars…' : 'Sign in to choose calendars.'));
+  const bells = card({}, title('Notifications', hint('Reminders', 'What you keep on your plan also gets a reminder from Google Calendar, which works even when Citrus is closed.')), toggle('notify', 'The morning brief, and what is about to start'),
       numIn('briefAt', 'Morning brief, minutes before a shift', 15, 180, 15),
-      typeof Notification !== 'undefined' && Notification.permission !== 'granted' ? btn('Allow notifications', () => Notification.requestPermission().then(rerender), 'sm') : chip(typeof Notification === 'undefined' ? 'Not supported here' : 'Allowed', 'soft'),
-      h('p', { class: 'tiny dim' }, 'Accepted blocks also get a reminder from Google Calendar, which works even when Citrus is closed.')),
-    backupCard(rerender),
-    card({}, title('Drive'), toggle('weeklyBackup', 'Make one backup of all your apps every week'), toggle('organise', 'Keep the Citrus folder tidy once a day (moves and renames app folders; never deletes)'),
+      typeof Notification !== 'undefined' && Notification.permission !== 'granted' ? btn('Allow notifications', () => Notification.requestPermission().then(rerender), 'sm') : chip(typeof Notification === 'undefined' ? 'Not supported here' : 'Allowed', 'soft'));
+  const drive = card({}, title('Drive'), toggle('weeklyBackup', 'Make one backup of all your apps every week'), toggle('organise', 'Keep the Citrus folder tidy once a day (it never deletes)'),
       h('div', { class: 'row acts' }, btn('Organise now', () => organiseNow().then((r) => toast(`${r.moved.length} moved, ${r.renamed.length} renamed${r.errors.length ? `, ${r.errors.length} problem(s)` : ''}`)).catch((e) => toast(e.message)), 'sm')),
-      org ? h('p', { class: 'tiny dim' }, `Last run ${ago(Date.now() - org.at)}: ${org.moved.length} moved, ${org.renamed.length} renamed, ${org.missing.length} not created yet${org.errors.length ? ` · ${org.errors.join(' · ')}` : ''}`) : null),
-    card({}, title('Your data'),
+      org ? h('p', { class: 'tiny dim' }, `Last run ${ago(Date.now() - org.at)}: ${org.moved.length} moved, ${org.renamed.length} renamed, ${org.missing.length} not created yet${org.errors.length ? ` · ${org.errors.join(' · ')}` : ''}`) : null);
+  const data = card({}, title('Your data'),
       h('p', { class: 'small' }, `${ST.live(s, 'goals').length} weekly goals · ${ST.live(s, 'aims').length} aims · ${ST.live(s, 'resolutions').length} resolutions · ${ST.live(s, 'blocks').length} planned blocks`),
       h('p', { class: 'tiny dim' }, s.imported ? 'Your goals and plan from the old Citrus were brought over. Its old files stay in Drive untouched.' : 'Your old goals come over at the first sync.'),
-      btn('Download a backup', () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(rt.s, null, 1)], { type: 'application/json' })), download: `citrus-backup-${new Date().toISOString().slice(0, 10)}.json` }); document.body.append(a); a.click(); a.remove(); }, 'sm ghost')),
+      btn('Download a backup', () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(rt.s, null, 1)], { type: 'application/json' })), download: `citrus-backup-${new Date().toISOString().slice(0, 10)}.json` }); document.body.append(a); a.click(); a.remove(); }, 'sm ghost'));
+  return [g, ...folds('settings', [{ id: 'look', name: 'Look on this device', el: look }, { id: 'times', name: 'Your usual times', el: times }, { id: 'calendar', name: 'Calendar', el: cal, shut: true }, { id: 'bells', name: 'Notifications', el: bells, shut: true },
+    { id: 'backup', name: 'One backup of all your apps', el: backupCard(rerender), shut: true }, { id: 'drive', name: 'Drive', el: drive, shut: true }, { id: 'data', name: 'Your data', el: data, shut: true }]),
     h('p', { class: 'tiny dim center' }, `Citrus ${VERSION} · citrus.citrusgrove.dev`),
   ];
 }

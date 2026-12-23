@@ -26,6 +26,7 @@ TZ=Asia/Riyadh node test/e2e.cjs        # the whole app against an imitated Goog
 TZ=Asia/Riyadh node test/box.mjs        # what a typed line means, the hand-over, the search
 TZ=Asia/Riyadh node test/box-ui.cjs     # box, search and cards in a browser; needs Playwright
 TZ=Asia/Riyadh node test/day.mjs        # the day around the shift
+TZ=Asia/Riyadh node test/road.mjs       # Germany, patterns, money and dates
 node test/update.cjs                    # a release while files are mixed: never empty, nothing lost; needs Playwright
 node test/places.mjs                    # names of places, the question of the day, good news only
 node test/signin.mjs                    # signing in, installed app and tab, with a Google that says no

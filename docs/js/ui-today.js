@@ -20,8 +20,11 @@ import { arrange, arrangeBtn } from './cards.js';
 import { boxBar, trayCard } from './ui-box.js';
 import * as MIND from './ui-mind.js';
 import * as DT from './dates.js';
+import { inDays } from './dates.js';
 import * as DE from './germany.js';
 import { dayCard, momentBtn } from './ui-day.js';
+import { roadCard, nearDates, moneySheet, typedSheet } from './ui-road.js';
+import { sar } from './money.js';
 
 export function colorOf(b) {
   const g = rt.s.goals[b.goalId]; if (g?.color) return g.color;
@@ -86,15 +89,15 @@ function germanyCard() {
     ...c.pause.map((g) => row(g.name, 'paused', 'out')), row('German', `${h0 ? `${h0} h → ` : ''}${Math.max(DE.HOURS, h0)} h a week${c.fold.length ? ', Yuzu reviews included' : ''}`, 'in'), row('New aim', 'Internal medicine in Germany, with six steps: B1 in June, B2 in December, the two exams, a training post', 'in'),
     h('div', { class: 'row wrap acts' }, btn('Change my goals', () => { const before = rt.s; update((s) => DE.apply(s)); toast('Goals changed', '', { label: 'Undo', run: () => update((s) => DE.undo(before, s)) }); }, 'primary'), btn('Keep them', () => update((s) => DE.notNow(s)), 'ghost')));
 }
-const inDays = (k, now) => { const n = Math.round((new Date(`${k}T12:00`) - new Date(`${keyOf(now)}T12:00`)) / 864e5); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 14 ? `in ${n} days` : n < 70 ? `in ${Math.round(n / 7)} weeks` : `in ${Math.round(n / 30.4)} months`; };
-const dateRow = (d, now) => { const m = SS.meta(d.app, rt.statuses[d.app]); return h('button', { type: 'button', class: 'dt', onClick: () => openApp(d.app, d.url) }, appLogo(m, 20), h('span', { class: 'grow' }, d.title), h('span', { class: 'dt-w' }, inDays(d.date, now), h('span', { class: 'tiny dim' }, `${d.date.slice(8)}/${d.date.slice(5, 7)}${d.date.slice(0, 4) === String(now.getFullYear()) ? '' : `/${d.date.slice(0, 4)}`}`))); };
+const dateRow = (d, now) => { const m = SS.meta(d.app, rt.statuses[d.app]); return h('button', { type: 'button', class: 'dt', onClick: () => (d.app === 'citrus' ? typedSheet(d.id) : openApp(d.app, d.url)) }, d.app === 'citrus' ? ico(d.sar ? 'money' : 'date', 20) : appLogo(m, 20), h('span', { class: 'grow' }, d.title, d.sar ? h('span', { class: 'dim' }, ` · ${sar(d.sar)}`) : null), h('span', { class: 'dt-w' }, inDays(d.date, now), h('span', { class: 'tiny dim' }, `${d.date.slice(8)}/${d.date.slice(5, 7)}${d.date.slice(0, 4) === String(now.getFullYear()) ? '' : `/${d.date.slice(0, 4)}`}`))); };
 /** The dates your apps keep: asked once whether they may ring from your calendar, then only the near ones. */
 function datesCard(now) {
-  const on = ST.setting(rt.s, 'pushDates'), all = DT.upcoming(rt.statuses, now); if (!all.length) return null;
+  const on = ST.setting(rt.s, 'pushDates'), all = DT.upcoming(rt.statuses, now); if (!all.length && !nearDates(now).length) return null;
   const near = all.filter((d) => d.date <= keyOf(addDays(now, Math.max(14, Math.min(60, d.lead)))));
-  if (on === null) return card({ class: 'dates' }, title(`${all.length} date${all.length === 1 ? '' : 's'} to remember`), h('p', { class: 'small' }, 'Put them in your phone’s calendar? They ring in time even if you never open an app.'), ...all.slice(0, 4).map((d) => dateRow(d, now)), all.length > 4 ? h('div', { class: 'tiny dim' }, `and ${all.length - 4} more`) : null,
+  if (on === null && all.length) return card({ class: 'dates' }, title(`${all.length} date${all.length === 1 ? '' : 's'} to remember`), h('p', { class: 'small' }, 'Put them in your phone’s calendar? They ring in time even if you never open an app.'), ...all.slice(0, 4).map((d) => dateRow(d, now)), all.length > 4 ? h('div', { class: 'tiny dim' }, `and ${all.length - 4} more`) : null,
     h('div', { class: 'row wrap acts' }, btn('Put them in my calendar', () => { update((s) => ST.withSetting(s, 'pushDates', true)); toast('They go on your Citrus calendar at the next sync'); document.dispatchEvent(new Event('citrus:sync')); }, 'primary'), btn('No', () => update((s) => ST.withSetting(s, 'pushDates', false)), 'ghost')));
-  return near.length ? card({ class: 'dates' }, title('Coming up'), ...near.slice(0, 5).map((d) => dateRow(d, now))) : null;
+  const own = nearDates(now).filter((d) => !near.some((x) => x.app === d.app && x.date === d.date)), l = [...near, ...own].sort((a, b) => a.date.localeCompare(b.date));
+  return l.length ? card({ class: 'dates' }, title('Coming up', btn('All', () => moneySheet(now), 'sm ghost')), ...l.slice(0, 5).map((d) => dateRow(d, now))) : null;
 }
 /** Apps not opened for a while: said once, in one quiet line, instead of showing old numbers as if they were today's. */
 function quietLine(now) {
@@ -131,7 +134,7 @@ export function renderToday(now = new Date(), { top = 6 } = {}) {
   add('germany', 'Germany', () => germanyCard(), 99, true); add('tray', 'From your box', () => trayCard(), 97, true);
   add('inbox', 'Sent to you', () => inboxCard(), 60);
   add('dates', 'Coming up', () => datesCard(now), ST.setting(rt.s, 'pushDates') === null ? 90 : 57);
-  add('plan', 'Your day', () => dayCard(now), 96); add('apps', 'From your apps', () => appsCard(now), 62);
+  add('plan', 'Your day', () => dayCard(now), 96); add('road', 'The road to Germany', () => roadCard(now), 63); add('apps', 'From your apps', () => appsCard(now), 62);
   add('week', 'This week', () => acrossCard({ compact: true }), 20);
   for (const m of safe(() => MIND.todayCards(now), 'Mind') || []) add(m.id, m.name, () => m.el, m.score);   // today's page, habits due, tasks, how the day felt, on this day, pinned notes
   add('reviews', 'Weekly reviews', () => reviewsCard({ compact: true }), RV.current(rt.reviews).some((r) => r.needsYou.length) ? 61 : 18);
@@ -139,5 +142,5 @@ export function renderToday(now = new Date(), { top = 6 } = {}) {
   return [safe(() => hero(now), 'Today'), boxBar(), ...arrange('today', list, { top }), quietLine(now), arrangeBtn('today', CARDS),
     !Object.keys(rt.statuses).length ? card({ class: 'empty' }, h('p', {}, 'Your apps appear here once you sign in to Google with the button at the top.')) : null];
 }
-const CARDS = { inbox: 'Sent to you', dates: 'Coming up', plan: 'Your day', apps: 'From your apps', week: 'This week', page: 'Today’s page', habits: 'Habits', tasks: 'Tasks', rate: 'How today felt', onthisday: 'On this day', pinned: 'Pinned notes', reviews: 'Weekly reviews' };
+const CARDS = { inbox: 'Sent to you', dates: 'Coming up', plan: 'Your day', road: 'The road to Germany', apps: 'From your apps', week: 'This week', page: 'Today’s page', habits: 'Habits', tasks: 'Tasks', rate: 'How today felt', onthisday: 'On this day', pinned: 'Pinned notes', reviews: 'Weekly reviews' };
 export const tomorrowKey = (now) => keyOf(addDays(now, 1));

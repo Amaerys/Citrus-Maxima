@@ -50,7 +50,7 @@ const READERS = {
     const e = X(st), out = [], t = e.today || {}, tm = e.tomorrow || {};
     const say = (d, w) => d.kind === 'work' ? `${w}: ${str(shiftTitle(d), 40)}${d.start ? ` ${d.start}–${d.end}` : ''}` : d.kind === 'leave' ? `${w}: ${str(d.label || 'leave', 30)}` : d.kind === 'off' ? `${w}: off` : '';
     if (fresh(st, now)) { const a = say(t, 'Today'), b = say(tm, 'Tomorrow'); if (a) out.push(a); if (b) out.push(b); }
-    if (num(e.weekHours) != null) out.push(`${e.weekHours}h rostered this week${e.weekCap ? ` of ${e.weekCap}h` : ''}`);
+    if (num(e.weekHours) != null) out.push(`${e.weekHours} hours of shifts this week`);
     return { lines: out, score: t.kind === 'work' ? 70 : 35 };
   },
   clementine(st, now) {   // Sudachi (people)

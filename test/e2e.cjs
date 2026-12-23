@@ -135,7 +135,7 @@ async function google(route) {
   const before = calEvents.citruscal.length; await page.keyboard.press('r'); await page.waitForTimeout(1500); ok(calEvents.citruscal.length === before, 'no duplicate events on resync');
   // apps + settings
   await page.keyboard.press('4'); await page.waitForTimeout(300); ok(await page.locator('.constellation .node').count() >= 8, 'constellation'); await page.screenshot({ path: `${SHOTS}/phone-apps.png`, fullPage: true });
-  await page.locator('.dir-app').first().isVisible();
+  ok(await page.locator('.apr').count() >= 10, 'a row for every app'); await page.locator('#ap-mandarin .an-row').click(); ok(await page.locator('#ap-mandarin .ap-in').isVisible(), 'a row opens');
   await page.keyboard.press('5'); await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/phone-settings.png`, fullPage: true });
   // ---- Mind (Bergamot folded in)
   ok(Object.values(files).some((f) => f.name === 'mind-state.json'), 'mind-state.json written to the Citrus folder');
@@ -221,7 +221,7 @@ async function google(route) {
   await page.setViewportSize({ width: 384, height: 832 }); const famOf = () => Object.values(files).filter((f) => /^all-my-apps-/.test(f.name));
   ok(famOf().length === 1, 'the weekly backup made itself'); const fam = JSON.parse(famOf()[0].content); ok(fam.apps.zest.data.meals.m1 && fam.apps.zest.data.recipes.r1 && fam.apps.orange.data.sessions.length === 1 && fam.apps.mind, 'with Zest whole, SinSet and Mind in it');
   await page.keyboard.press('Escape'); await page.goto(`${base}/`); await page.waitForTimeout(500); await page.evaluate(() => window.__citrus.go('settings')); await page.waitForTimeout(700);
-  ok(/Last one \d\d\/\d\d\/\d{4}/.test(await page.locator('#backup').innerText()), 'Settings says when the last one was'); await page.locator('#backup').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/phone-backup.png` });
+  await page.locator('#backup .fold-btn').click(); ok(/Last one \d\d\/\d\d\/\d{4}/.test(await page.locator('#backup').innerText()), 'Settings says when the last one was'); await page.locator('#backup').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/phone-backup.png` });
   await page.locator('#backup button', { hasText: 'Back up now' }).click(); await page.waitForFunction(() => /Saved \d+ apps/.test(document.getElementById('toast')?.textContent || ''), null, { timeout: 15000 });
   await page.locator('.toast-act', { hasText: 'Look inside' }).click(); await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/phone-backup-inside.png` });
   const zl = await page.locator('.bk-app a', { hasText: 'Open in Zest' }).getAttribute('href'); ok(/^https:\/\/zest\.citrusgrove\.dev\/\?from=citrus&do=restore&file=id\d+$/.test(zl), `Zest opens its own part (${zl})`);

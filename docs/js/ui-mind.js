@@ -169,12 +169,12 @@ export function renderMind({ compact = false } = {}) {
   const picker = h('div', { class: 'row wrap mind-top' },
     h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Mind' }, PARTS.map(([id, l]) => h('button', { type: 'button', role: 'tab', class: mv.part === id ? 'on' : '', 'aria-selected': String(mv.part === id), onClick: () => { setPart(id); ctx.render(); } }, l, badge[id] ? h('span', { class: 'mbadge' }, badge[id] === 'done' ? ico('check', 14) : badge[id]) : null))),
     h('span', { class: 'grow' }),
-    h('button', { class: 'btn sm ghost', type: 'button', title: 'Search (/)', 'aria-label': 'Search', onClick: () => openBox() }, ico('search', 18)),
-    mv.part === 'journal' ? null : h('button', { class: 'btn sm primary', type: 'button', title: 'Write (w)', onClick: () => JU.writeSheet('journal', { fresh: true }) }, 'Write'));
+    h('button', { class: 'btn sm ghost mind-find', type: 'button', title: 'Search (/)', 'aria-label': 'Search', onClick: () => openBox() }, ico('search', 18)),
+    mv.part === 'journal' ? null : h('button', { class: 'btn sm primary', type: 'button', title: 'Write (w)', 'aria-label': 'Write in the journal', onClick: () => JU.writeSheet('journal', { fresh: true }) }, ico('journal', 18), h('span', { class: 'mind-w' }, 'Write')));
   let body;
   try { body = M.isEmpty(s) && mv.part === 'journal' && !compact ? [...TU.guide(), JU.renderJournal()] : { journal: JU.renderJournal, notes: NU.renderNotes, tasks: KU.renderTasks, habits: KU.renderHabits }[mv.part](); }
   catch (e) { console.error(e); body = [h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This part hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another part or sync.'), h('div', { class: 'tiny dim' }, String(e?.message || e).slice(0, 160)))]; }
-  const more = !compact && mv.part === 'journal' ? h('details', { class: 'mind-more', open: LK.isOn() && !LK.isOpen() ? true : null }, h('summary', {}, `Journal lock and Mind settings${LK.isOn() ? ' · lock on' : ''}`), lockCard(), moreCard()) : null;
+  const more = !compact && mv.part === 'journal' ? h('details', { class: 'mind-more', open: LK.isOn() && !LK.isOpen() ? true : null }, h('summary', {}, `More · lock, export, notes from your apps${LK.isOn() ? ' · lock on' : ''}`), ...JU.journalMore(), lockCard(), moreCard()) : null;
   const nodes = [importCard(), picker, body, more].flat(Infinity).filter(Boolean);
   for (const n of nodes) for (const t of n.matches?.('.pg-head') ? [n] : n.querySelectorAll?.('.pg-head') || []) t.querySelector('h1')?.remove();   // the part picker already names the page
   return h('div', { class: 'mind' }, ...nodes);

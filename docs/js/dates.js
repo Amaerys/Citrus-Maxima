@@ -49,3 +49,5 @@ export async function sync(G, s, statuses, now = new Date()) {
   for (const id of d.remove) await G.deleteEvent(cal, id);
   return { created: d.create.length, updated: d.update.length, removed: d.remove.length };
 }
+/** "in 8 days", as a date list says it. */
+export const inDays = (k, now) => { const n = Math.round((new Date(`${k}T12:00`) - new Date(`${keyOf(now)}T12:00`)) / 864e5); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 14 ? `in ${n} days` : n < 70 ? `in ${Math.round(n / 7)} weeks` : `in ${Math.round(n / 30.4)} months`; };

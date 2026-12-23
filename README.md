@@ -25,6 +25,14 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.7.0 (23/12/2026)
+- Plan › Germany: hours of German really done, how far each deck level is, the hours a week that reach B1 and B2 in time, the next step, all steps, and the papers with the ones that go old after three months (`road.js`, `ui-road.js`; ticks in `papers`, lines met per week and typed hours in `road`, both in the second file). Hours per level are the Goethe-Institut's own ranges.
+- Patterns (Plan › Year): two groups of days and their averages, only with five days in each and a clear gap (`patterns.js`).
+- Money and dates: what the apps share and what was typed in the box, in one sheet; typed dates are in Coming up (`money.js`).
+- Every card with a turned corner folds, on all screens, and stays so (`folds` in `cards.js`; `shut` starts folded). Cards that do not fold have no corner. Apps is one list you choose and order.
+- A waiting release never restarts the app when a link or a shared text opened it.
+- `test/road.mjs`, more in `test/box-ui.cjs`.
+
 ## 3.6.0 (23/12/2026)
 - **Your day** (`js/dayplan.js`, `js/ui-day.js`): when to get up, eat, leave, rest and sleep around the shift, overtime and tomorrow; learning first on a day off, a quiet ten minutes on a shift, training only on a day with room. Lighter after a night, four working days or a bad day; the owner's own choice for a day wins (`days` in `citrus-more.json`). Learning blocks carry `cal: false` and never reach a calendar; the rest only when kept.
 - **Start the day / Close the day**: two short sheets opened by hand (`?do=morning`, `?do=night`).

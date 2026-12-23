@@ -26,6 +26,7 @@ import { card, title, btn, sheet, openApp } from './ui.js';
 import { appLogo } from './logo.js';
 import { ico } from './icons.js';
 import { hint } from './hint.js';
+import { typedSheet } from './ui-road.js';
 
 const nameOf = (app) => SS.meta(app, rt.statuses[app]).name;
 const ICON = { task: 'task', 'task-done': 'task', note: 'note', journal: 'journal', plan: 'plan', spent: 'money', date: 'date', habit: 'habit', page: 'journal', aim: 'plan', goal: 'plan', money: 'money', rota: 'people', do: 'right', shift: 'date' };
@@ -81,7 +82,8 @@ function rows() {
 function openHit(x) {
   if (x.go) { if (['journal', 'notes', 'tasks', 'habits'].includes(x.go)) ctx.go(x.go); else document.dispatchEvent(new CustomEvent('citrus:go', { detail: x.go })); return; }
   if (x.a === 'mind') { ({ task: () => ctx.openTask(x.id), note: () => ctx.openNote(x.id), page: () => ctx.readEntry(x.id), habit: () => ctx.openHabit(x.id) })[x.k]?.(); return; }
-  if (x.k === 'box' || x.k === 'money') { itemSheet(x.k, x.id); return; }
+  if (x.k === 'money') { typedSheet(x.id); return; }
+  if (x.k === 'box') { itemSheet(x.id); return; }
   if (x.a === 'citrus') { document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'plan' })); return; }
   if (x.k === 'rota') { openApp('mandarin'); return; }
   const u = x.url || (x.k === 'app' ? '' : F.hitUrl(x, rt.statuses)); openApp(x.a, u);
@@ -125,7 +127,7 @@ export function openBox(text = '') {
     const sv = n && !k ? h('div', { class: 'bx-save' }, ...parts.map(row), h('button', { type: 'button', class: `btn ${first ? 'primary' : ''} bx-go`, onClick: () => save() }, n > 1 ? `Save ${n}` : P.say(parts[0]).label === 'Note' ? 'Keep as a note' : 'Save')) : null;
     const show = hits.slice(0, all ? 60 : first && sure ? 4 : 10), fd = show.length ? h('div', { class: 'bx-found' }, h('div', { class: 'sub-h' }, 'Found'), ...show.map(hit), hits.length > show.length ? btn('Show more', () => { all = true; understand(); paint(); }, 'sm ghost') : null) : null;
     const last = O.items(rt.more).slice(0, 4);
-    out.replaceChildren(...(!q ? [h('div', { class: 'sub-h' }, 'For example'), h('div', { class: 'chips' }, ...EX.map((t) => h('button', { type: 'button', class: 'chip bx-as', onClick: () => { inp.value = t; grow(); understand(); paint(); inp.focus(); } }, t))), last.length ? h('div', { class: 'sub-h' }, 'Last typed') : null, ...last.map((x) => h('button', { type: 'button', class: 'bx-hit', onClick: () => { done(true); itemSheet('box', x.id); } }, mark(x.to, x.type, 24), h('span', { class: 'grow' }, h('span', { class: 'bx-t' }, P.say(x).text), h('span', { class: 'tiny dim' }, `${nameOf(x.to)} · ${WORD[O.stand(x, rt.statuses)]}`))))]
+    out.replaceChildren(...(!q ? [h('div', { class: 'sub-h' }, 'For example'), h('div', { class: 'chips' }, ...EX.map((t) => h('button', { type: 'button', class: 'chip bx-as', onClick: () => { inp.value = t; grow(); understand(); paint(); inp.focus(); } }, t))), last.length ? h('div', { class: 'sub-h' }, 'Last typed') : null, ...last.map((x) => h('button', { type: 'button', class: 'bx-hit', onClick: () => { done(true); itemSheet(x.id); } }, mark(x.to, x.type, 24), h('span', { class: 'grow' }, h('span', { class: 'bx-t' }, P.say(x).text), h('span', { class: 'tiny dim' }, `${nameOf(x.to)} · ${WORD[O.stand(x, rt.statuses)]}`))))]
       : [k ? dayRow(k) : null, ...(first ? [sv, fd] : [fd, sv]), !fd && !sv && !k ? h('p', { class: 'small dim' }, 'Nothing found.') : null, !Object.keys(rt.index).length && !G.isSignedIn() ? h('p', { class: 'tiny dim' }, 'Sign in to Google once to search your other apps too.') : null, LK.isOpen() ? null : h('p', { class: 'tiny dim' }, 'The journal is locked, so it is not searched.')]).filter(Boolean));
   }
   const done = (keepText) => { clearTimeout(timer); if (!keepText) try { sessionStorage.removeItem(DRAFT); } catch { /* private */ } const c = shut; shut = null; c?.(); };
@@ -139,9 +141,8 @@ export const boxOpen = () => !!shut;
 const WORD = { hand: 'waits', opened: 'form opened', sent: 'on its way', done: 'arrived', ask: 'needs a choice', no: 'not taken', off: 'closed' };
 
 /** One thing you typed: what it is, where it stands, and what you can do with it. */
-function itemSheet(kind, id) {
-  const x = MO.get(rt.more, kind === 'money' ? 'money' : 'box', id); if (!x) return; let close = () => {};
-  if (kind === 'money') { close = sheet(x.title, [h('p', {}, [x.sar ? `${x.sar} SAR` : '', dmy(x.date)].filter(Boolean).join(' · ')), h('div', { class: 'row wrap acts' }, btn('Delete', () => { close(); updateMore((m) => MO.remove(m, 'money', id)); toast('Deleted', '', { label: 'Undo', run: () => updateMore((m) => MO.put(m, 'money', x)) }); }, 'bad'))]); return; }
+function itemSheet(id) {
+  const x = MO.get(rt.more, 'box', id); if (!x) return; let close = () => {};
   const w = P.say(x), st = O.stand(x, rt.statuses); close = sheet(`${w.label}`, [h('p', {}, w.text), h('p', { class: 'small dim' }, `${dmy(x.date) || ''} · ${nameOf(x.to)} · ${WORD[st]}${x.why ? `: ${x.why}` : ''}`), h('p', { class: 'tiny dim' }, `You typed “${x.raw}”`), h('div', { class: 'row wrap acts' }, ...acts(x, () => close()))]);
 }
 const settle = (x, patch, words) => { updateMore((m) => MO.put(m, 'box', { ...MO.get(m, 'box', x.id), ...patch })); toast(words, '', { label: 'Undo', run: () => updateMore((m) => MO.put(m, 'box', x)) }); };

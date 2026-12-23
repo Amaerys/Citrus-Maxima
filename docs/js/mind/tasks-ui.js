@@ -43,7 +43,7 @@ export function renderTasks() {
   const f = (l) => q ? l.filter(t => t.title.toLowerCase().includes(q) || (t.notes || '').toLowerCase().includes(q)) : l;
   const group = (title, list, cls = '') => { list = f(list); return list.length ? h('div', { class: `card ${cls}` }, h('div', { class: 'row' }, h('div', { class: 'title grow' }, title), h('span', { class: 'dim tiny' }, list.length)), h('div', { class: 'mlist' }, list.map(t => taskRow(t)))) : null; };
   const open = Object.values(b).slice(0, 5).reduce((a, l) => a + l.length, 0);
-  const out = [h('div', { class: 'pg-head' }, h('h1', {}, 'Tasks'), h('div', { class: 'small muted' }, open ? `${plural(open, 'open task')}${b.overdue.length ? ` · ${b.overdue.length} overdue` : ''}` : 'Nothing open')),
+  const out = [h('div', { class: 'pg-head' }, h('h1', {}, 'Tasks'), h('div', { class: 'small muted' }, open ? `${plural(open, 'open task')}${b.overdue.length ? ` · ${b.overdue.length} overdue` : ''}` : '')),
     captureBar(),
     open > 8 ? h('input', { type: 'search', class: 'tk-filter', placeholder: 'Filter tasks', value: ui.filter, 'aria-label': 'Filter tasks', onInput: (e) => { ui.filter = e.target.value; ctx.render(); ctx.refocus = '.tk-filter'; } }) : null,
     group('Overdue', b.overdue, 'warn'), group('Today', b.today), group('This week', b.soon), group('Later', b.later), group('Someday', b.someday),
@@ -104,7 +104,7 @@ export function renderHabits() {
   const td = M.habitsToday(s, n, a), w7 = M.habitWindow(s, addDays(startOfDay(n), -6), n, a), w30 = M.habitWindow(s, addDays(startOfDay(n), -29), n, a);
   const cells = [], start = M.weekStartOf(addDays(n, -7 * 15)), tk = keyOf(n);
   for (let i = 0; i < 16 * 7; i++) { const d = addDays(start, i), k = keyOf(d); if (d > n) cells.push({ key: k, blank: true }); else { const r = M.habitWindow(s, d, d, a).rate; cells.push({ key: k, v: r, title: `${fmtDate(d)} · ${pctTxt(r)}`, today: k === tk }); } }
-  return [h('div', { class: 'pg-head' }, h('h1', {}, 'Habits'), h('div', { class: 'small muted' }, list.length ? `${td.done.length} of ${td.due.length} today` : 'Small things, most days')),
+  return [h('div', { class: 'pg-head' }, h('h1', {}, 'Habits'), h('div', { class: 'small muted' }, list.length ? `${td.done.length} of ${td.due.length} today` : '')),
     list.length ? h('div', { class: 'card hero slim' }, h('div', { class: 'habit-hero' }, ring(td.due.length ? td.done.length / td.due.length : 0, { size: 84, stroke: 7, label: `${td.done.length}/${td.due.length}`, sub: 'today' }),
       h('div', { class: 'grow' }, w7.rate ? h('div', { class: 'big' }, pctTxt(w7.rate), h('small', {}, ' this week')) : h('div', { class: 'title' }, 'This week starts with the first tick'), h('div', { class: 'dim small' }, w7.rate == null ? 'Counting starts tomorrow' : w30.rate ? `${pctTxt(w30.rate)} over 30 days` : ''), ((best) => best > 1 ? h('div', { class: 'dim tiny' }, `Best streak ${best}`) : null)(Math.max(0, ...list.map(x => M.habitStreak(s, x, n, a).best))))),
       h('div', { class: 'dim tiny', style: { margin: '10px 0 4px' } }, 'Last 16 weeks'), heat(cells)) : null,

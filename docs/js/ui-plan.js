@@ -13,11 +13,15 @@ import { card, title, btn, chip, bar, sheet, field, input, select, seg } from '.
 import { colorOf, acrossCard, reviewsCard } from './ui-today.js';
 import { dayList, line, modeSeg, keep, toCalendar } from './ui-day.js';
 import { hint } from './hint.js';
+import { folds } from './cards.js';
+import { germanyView, patternsCard, moneySheet } from './ui-road.js';
 import { ico } from './icons.js';
 import * as PL from './places.js';
 import { linksByAim } from './ui-mind.js';
 
 const ui = { seg: 'week', days: 7, open: null };
+/** Week, Germany, Aims or Year. */
+export const planPart = (v) => { if (['week', 'germany', 'aims', 'year'].includes(v)) ui.seg = v; };
 const redraw = () => document.dispatchEvent(new Event('citrus:render'));
 const AREAS = [['study', 'Study'], ['fitness', 'Fitness'], ['social', 'Social'], ['rest', 'Rest'], ['habit', 'Habit'], ['other', 'Other']];
 
@@ -111,14 +115,15 @@ function yearView(now) {
   const add = () => { if (!t.value.trim()) return; update((s) => ST.put(s, 'resolutions', { id: `r-${uid()}`, title: t.value.trim().slice(0, 80), year: y, done: false })); };
   t.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
   const done = list.filter((r) => r.done).length;
-  return [card({}, title(`${y} · ${done}/${list.length} done`),
+  return [card({}, title(`For ${y}`, done ? h('span', { class: 'tiny dim' }, `${done} done`) : null),
     ...list.map((r) => h('label', { class: `res ${r.done ? 'done' : ''}` }, h('input', { type: 'checkbox', checked: r.done ? true : null, onChange: (e) => update((s) => ST.put(s, 'resolutions', { ...r, done: e.target.checked })) }), h('span', { class: 'grow' }, r.title), h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': `Delete ${r.title}`, onClick: () => update((s) => ST.remove(s, 'resolutions', r.id)) }, ico('close', 16)))),
     h('div', { class: 'row' }, t, btn('Add', add, 'sm')))];
 }
 export function renderPlan(now = new Date(), { compact = false } = {}) {
-  const segBar = seg([['week', 'Week'], ['aims', 'Aims'], ['year', 'Year']], ui.seg, (v) => { ui.seg = v; document.dispatchEvent(new Event('citrus:render')); }, 'Plan sections');
+  const segBar = seg([['week', 'Week'], ['germany', 'Germany'], ['aims', 'Aims'], ['year', 'Year']], ui.seg, (v) => { planPart(v); document.dispatchEvent(new Event('citrus:render')); }, 'Plan sections');
+  if (ui.seg === 'germany') return [segBar, ...folds('plan', germanyView(now))];
   if (ui.seg === 'aims') return [segBar, ...aimsView()];
-  if (ui.seg === 'year') return [segBar, yearCard(now), ...yearView(now)];
+  if (ui.seg === 'year') return [segBar, ...folds('plan', [{ id: 'grid', name: 'Your year', el: yearCard(now) }, { id: 'patterns', name: 'Patterns', el: patternsCard(now) }]), ...yearView(now)];
   const days = Math.max(ui.days || 7, Math.min(10, ST.setting(rt.s, 'planDays') || 7)), p = suggestions(days, now), keys = Object.keys(p.days);
-  return [segBar, weekCard(p.list, now), card({ class: 'pdays' }, ...keys.map((k) => dayRow(k, p.days[k], now)), days < 10 ? btn('Three more days', () => { ui.days = 10; redraw(); }, 'sm ghost') : null), compact ? null : acrossCard(), compact ? null : reviewsCard()];
+  return [segBar, weekCard(p.list, now), card({ class: 'pdays' }, ...keys.map((k) => dayRow(k, p.days[k], now)), days < 10 ? btn('Three more days', () => { ui.days = 10; redraw(); }, 'sm ghost') : null), h('button', { type: 'button', class: 'menu-row md-open', onClick: () => moneySheet(now) }, ico('money'), h('span', { class: 'grow' }, 'Money and dates'), ico('right', 18)), ...(compact ? [] : folds('plan', [{ id: 'across', name: 'This week in numbers', el: acrossCard(), shut: true }, { id: 'reviews', name: 'Weekly reviews', el: reviewsCard(), shut: true }]))];
 }

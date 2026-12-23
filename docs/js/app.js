@@ -7,7 +7,7 @@ import * as ST from './store.js';
 import * as SS from './status.js';
 import { rt, subscribe, syncAll, model, notify as rerenderAll } from './sync.js';
 import { renderToday } from './ui-today.js';
-import { renderPlan } from './ui-plan.js';
+import { renderPlan, planPart } from './ui-plan.js';
 import { renderApps } from './ui-apps.js';
 import { renderSettings, applyUi, getUi } from './ui-settings.js';
 import { closeTopSheet } from './ui.js';
@@ -84,7 +84,7 @@ export function render() {
     orbit(rt.syncing && getUi().motion);
   } finally { painting = false; }
 }
-export function go(tab) { if (!TABS.some(([id]) => id === tab)) return; view.tab = tab; try { localStorage.setItem('citrus.tab', tab); } catch {} render(); scrollTo(0, 0); }
+export function go(tab) { if (['week', 'germany', 'aims', 'year'].includes(tab)) { planPart(tab); tab = 'plan'; } if (!TABS.some(([id]) => id === tab)) return; view.tab = tab; try { localStorage.setItem('citrus.tab', tab); } catch {} render(); scrollTo(0, 0); }
 async function manualSync() { if (!G.isSignedIn()) { reconnect(); return; } const r = await syncAll({ manual: true }).catch((e) => ({ error: e })); if (r?.error) toast(r.error.message); else if (r?.skipped) toast('Already syncing'); else toast(r?.problems?.length ? `Synced · ${r.problems.length} problem(s), see Settings` : 'Up to date'); }
 
 // deep links: ?do=plan|apps|today|settings, ?from=<app> ("Back from Opus"), #plan etc.
@@ -95,7 +95,7 @@ function incoming() {
   }
   if (MIND.writeLink(q, location.hash)) { view.tab = 'mind'; history.replaceState(null, '', location.pathname); return; }
   if (['morning', 'night'].includes(q.get('do'))) { const w = q.get('do'); view.tab = 'today'; history.replaceState(null, '', location.pathname); setTimeout(() => momentSheet(w), 60); return; }
-  const d = (q.get('do') || location.hash.slice(1)).toLowerCase(); if (TABS.some(([id]) => id === d)) { view.tab = d; changed = true; } else if (MIND.mindAction(d)) { view.tab = 'mind'; changed = true; }
+  const d = (q.get('do') || location.hash.slice(1)).toLowerCase(); if (TABS.some(([id]) => id === d)) { view.tab = d; changed = true; } else if (['germany', 'aims', 'year'].includes(d)) { planPart(d); view.tab = 'plan'; changed = true; } else if (MIND.mindAction(d)) { view.tab = 'mind'; changed = true; }
   const from = (q.get('from') || '').toLowerCase(); if (from) { const a = byId(from) || familyApps().find((x) => x.name.toLowerCase() === from); if (a) toast(`Back from ${a.name}`); changed = true; setTimeout(() => syncAll({}).catch(() => {}), 400); }
   if (changed || location.hash) history.replaceState(null, '', location.pathname);
 }
@@ -132,7 +132,7 @@ function tick() {
 export function boot() {
   applyUi();
   const wantSW = 'serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || new URLSearchParams(location.search).has('sw'));
-  G.takeRedirect();
+  G.takeRedirect(); const opened = /[?&](do|text|title|url|from)=/.test(location.search) || location.hash.length > 1;
   try { const t = localStorage.getItem('citrus.tab'); if (TABS.some(([id]) => id === t)) view.tab = t; } catch {}
   MIND.initMind({ render, go });
   incoming();
@@ -150,7 +150,7 @@ export function boot() {
   document.addEventListener('citrus:go', (e) => go(e.detail));
   addEventListener('online', () => G.isSignedIn() && syncAll({}).catch(() => {}));
   tick();
-  if (wantSW) startUpdates();
+  if (wantSW) startUpdates({ opened });   // never restarts by itself when a link or a shared text opened Citrus: it would be lost
   window.__citrus = { rt, render, go, version: VERSION, keyOf, ST, rerenderAll, MIND, openBox, boxOpen };
 }
 boot();

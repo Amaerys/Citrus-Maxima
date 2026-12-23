@@ -34,9 +34,9 @@ export function renderNotes() {
   if (ui.folder && !fl.includes(ui.folder)) ui.folder = ''; if (ui.tag && !tags.some(t => t.name === ui.tag)) ui.tag = '';   // renamed or gone since
   try { localStorage.setItem(VIEW_KEY, JSON.stringify({ folder: ui.folder, tag: ui.tag })); } catch {}
   let list = N.filterNotes(s, { folder: ui.folder, tag: ui.tag });
-  const head = h('div', { class: 'pg-head' }, h('h1', {}, 'Notes'), h('div', { class: 'small muted' }, all.length ? `${plural(all.length, 'note')}${fl.length ? ` · ${plural(fl.length, 'folder')}` : ''}` : 'Quick thoughts, lists and longer pages'));
+  const head = h('div', { class: 'pg-head' }, h('h1', {}, 'Notes'), h('div', { class: 'small muted' }, all.length ? `${plural(all.length, 'note')}${fl.length ? ` · ${plural(fl.length, 'folder')}` : ''}` : ''));
   const search = h('input', { type: 'search', class: 'nt-search', value: ui.q, placeholder: ctx.journalOpen() ? 'Search notes and the journal' : 'Search notes (the journal is locked)', 'aria-label': 'Search notes and the journal', onInput: (e) => { ui.q = e.target.value; ctx.render(); ctx.refocus = '.nt-search'; } });
-  const out = [head, capture(), all.length || q ? h('div', { class: 'card slim' }, search) : null];
+  const out = [head, capture(), all.length || q ? h('div', { class: 'jr-bar' }, search) : null];
   if (q) {
     const hits = N.searchAll(s, q, { journal: ctx.journalOpen(), limit: 60 });
     out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, hits.length ? `${plural(hits.length, 'match', 'matches')}` : 'Nothing matches'), h('div', { class: 'mlist' }, hits.map(x => h('div', { class: 'mrow clickable', onClick: () => x.kind === 'note' ? noteSheet(x.id) : ctx.readEntry(x.id) }, h('span', { class: 'mood', 'aria-hidden': 'true' }, art(x.kind === 'note' ? 'note' : 'journal', 24)), h('div', { class: 'grow' }, h('div', { class: 'mtitle' }, x.title), h('div', { class: 'msub' }, x.snippet)))))));
