@@ -19,6 +19,7 @@ import { familyApps, byId } from './registry.js';
 import * as NT from './notify.js';
 import { momentSheet } from './ui-day.js';
 import { startUpdates } from './updates.js';
+import { startLogoPlay } from './logoplay.js';
 import { VERSION } from './version.js';
 
 const TABS = [['today', 'Today'], ['plan', 'Plan'], ['mind', 'Mind'], ['apps', 'Apps'], ['settings', 'Settings']];
@@ -32,10 +33,12 @@ const ICONS = {
 const view = { tab: 'today', ck: (() => { try { return localStorage.getItem('citrus.ck3') === 'mind' ? 'mind' : 'apps'; } catch { return 'apps'; } })() };
 const wide = () => innerWidth >= 1400;
 
+/** The logo plays its own little act, the name goes to Today (js/logoplay.js). */
+const brand = (cut) => `<button type="button" data-lp="logo" aria-label="Play the Citrus Maxima logo">${pomelo({ cut })}</button><button type="button" data-lp="name" aria-label="Citrus Maxima, home"><span class="brand-t">Citrus Maxima</span></button>`;
 function topbar() {
   const syncing = rt.syncing, signed = G.isSignedIn(), top = G.topButton({ signedIn: signed, syncing });   // the same words in every app
   const bar = h('header', { class: 'topbar' },
-    h('div', { class: 'brand', html: pomelo({ cut: 'var(--bg)' }) + '<span class="brand-t">Citrus Maxima</span>' }),
+    h('div', { class: 'brand', html: brand('var(--bg)') }),
     h('span', { class: `sync ${syncing ? 'busy' : signed ? 'on' : ''}`, title: syncing ? 'Syncing' : signed ? 'Signed in' : 'Not signed in' }),
     h('span', { class: 'grow' }),
     signed || /^(Offline|Syncing…)$/.test(top.word) ? h('button', { class: 'btn ghost icon', type: 'button', 'aria-label': 'Sync now', title: 'Sync (r)', onClick: () => manualSync() }, h('span', { html: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>' }))
@@ -43,7 +46,7 @@ function topbar() {
   return bar;
 }
 function tabs() {
-  return h('nav', { class: 'tabs', 'aria-label': 'Main' }, h('div', { class: 'rail-brand', html: pomelo({ cut: 'var(--bg2)' }) + '<span>Citrus Maxima</span>' }),
+  return h('nav', { class: 'tabs', 'aria-label': 'Main' }, h('div', { class: 'rail-brand', html: brand('var(--bg2)') }),
     ...TABS.map(([id, l]) => h('button', { type: 'button', class: view.tab === id ? 'active' : '', 'data-view': id, 'aria-current': view.tab === id ? 'page' : null, onClick: () => go(id) }, h('span', { class: 'ti', html: ICONS[id] }), h('span', {}, l))),
     h('div', { class: 'rail-foot tiny dim' }, '/ box · 1 to 5 tabs · w write · r sync'));
 }
@@ -149,6 +152,7 @@ export function boot() {
   document.addEventListener('citrus:render', () => render());
   document.addEventListener('citrus:sync', () => { if (G.isSignedIn()) syncAll({ manual: true }).catch(() => {}); });
   document.addEventListener('citrus:go', (e) => go(e.detail));
+  startLogoPlay({ home: () => go('today'), atHome: () => view.tab === 'today', still: () => !getUi().motion });
   addEventListener('online', () => G.isSignedIn() && syncAll({}).catch(() => {}));
   tick();
   if (wantSW) startUpdates({ opened });   // never restarts by itself when a link or a shared text opened Citrus: it would be lost

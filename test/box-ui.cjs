@@ -3,6 +3,19 @@ const open = require('./open.cjs'); let bad = 0, n = 0; const ok = (c, l) => { i
 const type = async (p, t) => { await p.locator('.bx-in').fill(t); await p.waitForTimeout(250); }, state = (p) => p.evaluate(() => ({ box: Object.values(window.__citrus.rt.more.maps.box), money: Object.values(window.__citrus.rt.more.maps.money), mind: window.__citrus.MIND.S(), blocks: Object.values(window.__citrus.rt.s.blocks) }));
 const sheets = (p) => p.locator('.scrim').count();
 const runs = {
+  async logo() {
+    for (const [width, touch] of [[360, true], [1440, false]]) {
+      const a = await open({ at: '2026-12-25T11:00:00+03:00', width, touch }), p = a.page, on = () => p.evaluate(() => 'lpOn' in document.documentElement.dataset), logo = p.locator('[data-lp="logo"]:visible').first(), name = p.locator('[data-lp="name"]:visible').first(), w = `${width} wide`;
+      const bar = () => p.evaluate(() => [scrollY, Math.round(document.querySelector('.topbar').getBoundingClientRect().height), document.documentElement.scrollWidth <= innerWidth].join()), b0 = await bar();
+      await logo.click(); await logo.click(); ok(await on() && await p.evaluate(() => document.querySelectorAll('html > svg').length) === 1, `${w}: two quick presses, one act`); ok(await bar() === b0, `${w}: nothing on the page moves: ${await bar()}`);
+      await p.keyboard.press('2'); await p.waitForTimeout(80); ok(await p.locator('.view-plan').count() === 1, `${w}: the page works while it plays`);
+      await p.waitForFunction(() => !('lpOn' in document.documentElement.dataset) && !document.querySelector('html > svg'), null, { timeout: 6000 }); ok(await logo.locator('svg').evaluate((e) => getComputedStyle(e).opacity) === '1', `${w}: then the normal logo is back`);
+      await name.click(); await p.waitForTimeout(120); ok(await p.locator('nav [data-view="today"].active').count() === 1 && !await p.locator('.view-plan').count(), `${w}: the name goes to Today`);
+      await p.evaluate(() => scrollTo(0, 400)); await name.click(); await p.waitForFunction(() => scrollY < 2, null, { timeout: 3000 }); ok(true, `${w}: and there to the top`);
+      await p.keyboard.press('/'); await type(p, 'half a line'); await p.keyboard.press('Escape'); await p.keyboard.press('5'); await name.click(); await p.keyboard.press('/'); ok(await p.locator('.bx-in').inputValue() === 'half a line', `${w}: a line half typed is still there`); ok(await p.evaluate(() => { const r = [...document.querySelectorAll('[data-lp="name"]')].find((e) => e.offsetParent)?.getBoundingClientRect(); return !!document.elementFromPoint(r.x + 5, r.y + 5)?.closest('.scrim'); }), `${w}: an open sheet lies over the logo`); await p.keyboard.press('Escape');
+      await p.emulateMedia({ reducedMotion: 'reduce' }); await logo.click(); ok(!await on(), `${w}: less motion: no act`); ok(!a.errors.length, `${w}: no errors: ${a.errors}`); await a.close();
+    }
+  },
   async opus() {
     const a = await open({ at: '2026-12-23T02:05:00+03:00' }), p = a.page;
     a.w.setStatus('mandarin', (s) => { s.extra = { ...(s.extra || {}), outbox: { contract: 1, accepts: ['shift-note'], taken: {} } }; }); await a.sync(); await p.keyboard.press('/');

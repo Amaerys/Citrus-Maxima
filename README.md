@@ -25,6 +25,9 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.8.0 (23/12/2026)
+- Press the logo and it plays: the segments leave the fruit, circle it and dock again, with stars in the evening. Press the name and you are on Today, or at its top. `js/logoplay.js` comes from the logo task and is not edited here; if the logo's paths change, look at the act again. It follows the motion switch and the phone's own setting.
+
 ## 3.7.5 (23/12/2026)
 - Shift notes from the box go into Opus 2.29 by themselves: typed today they carry the hour, so a note after midnight lands on the night that is running; a tap on the line adds how it was (the five flowers). A note Opus asks about opens right at its question. `test/opus.mjs` runs both apps' code against each other.
 - Something you took back or set aside in another app is closed in Citrus too and no longer comes back to Today.
