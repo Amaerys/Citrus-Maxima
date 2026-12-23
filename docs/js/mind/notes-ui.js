@@ -8,6 +8,9 @@ import { ctx, S, up, now, field, aimSelect, aimTitle, confirmBtn, undoToast, plu
 import { printPages } from './journal-ui.js';
 
 const ui = { folder: '', tag: '', q: '' };
+// the folder or tag you filtered by stays after a refresh (this device only)
+const VIEW_KEY = 'citrus.notesView';
+try { const v = JSON.parse(localStorage.getItem(VIEW_KEY)) || {}; for (const k of ['folder', 'tag']) if (typeof v[k] === 'string') ui[k] = v[k]; } catch {}
 export function notesPart(p) { if (p === 'all') { ui.folder = ''; ui.tag = ''; } }
 const strip = (t) => String(t || '').replace(/^#+\s*/gm, '').replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g, '$1').replace(/\*\*|__|`/g, '').replace(/^\s*[-*]\s+\[[xX]\]\s*/gm, '☑ ').replace(/^\s*[-*]\s+\[ \]\s*/gm, '☐ ').replace(/\s+/g, ' ').trim();
 const ago = (t) => { const d = Math.round((Date.now() - t) / 60000); return d < 2 ? 'just now' : d < 60 ? `${d} min ago` : d < 1440 ? `${Math.round(d / 60)} h ago` : fmtDate(new Date(t)); };
@@ -27,6 +30,8 @@ function noteCard(n) {
 }
 export function renderNotes() {
   const s = S(), all = N.noteList(s), fl = N.folders(s), tags = N.tagCounts(s), q = ui.q.trim();
+  if (ui.folder && !fl.includes(ui.folder)) ui.folder = ''; if (ui.tag && !tags.some(t => t.name === ui.tag)) ui.tag = '';   // renamed or gone since
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify({ folder: ui.folder, tag: ui.tag })); } catch {}
   let list = N.filterNotes(s, { folder: ui.folder, tag: ui.tag });
   const head = h('div', { class: 'pg-head' }, h('h1', {}, 'Notes'), h('div', { class: 'small muted' }, all.length ? `${plural(all.length, 'note')}${fl.length ? ` · ${plural(fl.length, 'folder')}` : ''}` : 'Quick thoughts, lists and longer pages'));
   const search = h('input', { type: 'search', class: 'nt-search', value: ui.q, placeholder: ctx.journalOpen() ? 'Search notes and the journal' : 'Search notes (the journal is locked)', 'aria-label': 'Search notes and the journal', onInput: (e) => { ui.q = e.target.value; ctx.render(); ctx.refocus = '.nt-search'; } });
