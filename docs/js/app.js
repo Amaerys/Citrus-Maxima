@@ -22,6 +22,8 @@ import { startUpdates } from './updates.js';
 import { startLogoPlay } from './logoplay.js';
 import { keepTyping, holdTyping, giveBack } from './typing.js';
 import { VERSION } from './version.js';
+import { syncSign } from './syncsign.js';
+import * as MSY from './mind-sync.js';
 
 const TABS = [['today', 'Today'], ['plan', 'Plan'], ['mind', 'Mind'], ['apps', 'Apps'], ['settings', 'Settings']];
 const ICONS = {
@@ -36,11 +38,15 @@ const wide = () => innerWidth >= 1400;
 
 /** The logo plays its own little act, the name goes to Today (js/logoplay.js). */
 const brand = (cut) => `<button type="button" data-lp="logo" aria-label="Play the Citrus Maxima logo">${pomelo({ cut })}</button><button type="button" data-lp="name" aria-label="Citrus Maxima, home"><span class="brand-t">Citrus Maxima</span></button>`;
+/** The sync sign; an edit changes it at once, without drawing the page again. */
+const signNow = () => syncSign({ online: navigator.onLine !== false, signed: G.isSignedIn(), before: G.wasSignedIn(), syncing: rt.syncing, dirty: rt.dirty || rt.moreDirty || MSY.isDirty(), problems: rt.problems || [] });
+function signEl() { const g = signNow(); return h('span', { class: `sync ${g.cls}`, role: 'img', 'aria-label': g.title, title: g.title }); }
+document.addEventListener('citrus-sign', () => document.querySelector('.topbar .sync')?.replaceWith(signEl()));
 function topbar() {
   const syncing = rt.syncing, signed = G.isSignedIn(), top = G.topButton({ signedIn: signed, syncing });   // the same words in every app
   const bar = h('header', { class: 'topbar' },
     h('div', { class: 'brand', html: brand('var(--bg)') }),
-    h('span', { class: `sync ${syncing ? 'busy' : signed ? 'on' : ''}`, title: syncing ? 'Syncing' : signed ? 'Signed in' : 'Not signed in' }),
+    signEl(),
     h('span', { class: 'grow' }),
     signed || /^(Offline|Syncing…)$/.test(top.word) ? h('button', { class: 'btn ghost icon', type: 'button', 'aria-label': 'Sync now', title: 'Sync (r)', onClick: () => manualSync() }, h('span', { html: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>' }))
       : h('button', { class: `btn sm ${G.wasSignedIn() ? 'primary' : 'ghost'} top-in`, type: 'button', disabled: top.act ? null : true, onClick: reconnect }, top.word));

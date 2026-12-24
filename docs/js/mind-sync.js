@@ -12,7 +12,7 @@ import { keyOf } from './util.js';
 export const MIND_FILE = 'mind-state.json';
 const DIRTY = 'citrus.mind.dirty';
 let dirty = (() => { try { return !!localStorage.getItem(DIRTY); } catch { return false; } })();
-const setDirty = (v) => { dirty = v; try { v ? localStorage.setItem(DIRTY, '1') : localStorage.removeItem(DIRTY); } catch {} };
+const setDirty = (v) => { dirty = v; globalThis.document?.dispatchEvent(new Event('citrus-sign')); try { v ? localStorage.setItem(DIRTY, '1') : localStorage.removeItem(DIRTY); } catch {} };
 let soon = null;
 /** fn(): ask for a light sync a few seconds after a Mind change. */
 export function onChange(fn) { soon = fn; }

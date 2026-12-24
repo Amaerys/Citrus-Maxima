@@ -58,6 +58,7 @@ ul { margin: .3em 0; padding-left: 1.2em; }
 .brand .mark { width: 34px; height: 34px; }
 .brand-t { font-weight: 800; font-size: 1.05em; letter-spacing: -.01em; }
 .sync { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+.sync.wait { background: transparent; box-shadow: inset 0 0 0 2.5px var(--seg2); } .sync.bad { background: #c0392b; }
 .sync.on { background: var(--ok); } .sync.busy { background: var(--seg2); animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity: .3; } }
 

@@ -51,7 +51,7 @@ let saveTimer = 0;
 function soon(ms) { clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (rt.syncing) return soon(1500); if (G.isSignedIn()) syncAll({ light: true }).catch(() => {}); }, ms); }
 const FLAG = { dirty: 'citrus.dirty', moreDirty: 'citrus.more.dirty' };
 /** "Not on Drive yet": kept on the device too, so that it survives closing the app. */
-function mark(k, on) { rt[k] = on; try { on ? localStorage.setItem(FLAG[k], '1') : localStorage.removeItem(FLAG[k]); } catch {} }
+function mark(k, on) { rt[k] = on; globalThis.document?.dispatchEvent(new Event('citrus-sign')); try { on ? localStorage.setItem(FLAG[k], '1') : localStorage.removeItem(FLAG[k]); } catch {} }
 // Another window of Citrus saved something: take it in at once. What was only in this window goes back to the shared copy.
 globalThis.addEventListener?.('storage', (e) => {
   if (e.key === ST.KEY) { const s = ST.fresh(rt.s); if (s === rt.s) return; rt.s = s; if (canon(ST.merge(null, s)) !== canon(parse(e.newValue, ST.normalize))) ST.save(s); notify(); }

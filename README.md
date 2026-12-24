@@ -25,6 +25,9 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.8.2 (24/12/2026)
+The sync sign is green only when everything is on Drive. A ring means not sent yet, red means the last try failed.
+
 ## 3.8.1 (24/12/2026)
 Nothing you type or save is lost any more: an edit made while a sync runs goes up by itself, two devices or two open windows never write over each other, and a half typed line survives a redraw and a call that closes the app. Overtime beside a shift counts as work everywhere. Hours over the cap and money over the budget are no longer "done", last week's totals are not shown as this week's, birthdays are counted from their date, a linked habit remembers yesterday, and only what you ticked counts as done.
 
