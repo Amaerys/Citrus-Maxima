@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121420">
 <meta name="description" content="Citrus Maxima — the hub of your apps: today, your plan around your shifts, and every app at a glance.">
-<meta name="release" content="abfa0f0e5d">
+<meta name="release" content="187badb6f8">
 <title>Citrus Maxima</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -22,9 +22,11 @@
 <div id="app"><div class="boot">Citrus</div></div>
 <noscript>Citrus needs JavaScript.</noscript>
 <script>/* a new version was being put online while this page loaded (some files new, some old): try again by itself, three times */
-function citrusLate(){var n=0;try{n=+sessionStorage.getItem("citrus.late")||0;sessionStorage.setItem("citrus.late",n+1)}catch(e){n=3}
+var citrusOn=0;function citrusLate(){if(citrusOn++||!document.querySelector(".boot"))return;var n=0;try{n=+sessionStorage.getItem("citrus.late")||0;sessionStorage.setItem("citrus.late",n+1)}catch(e){n=3}
 if(n<3)return setTimeout(function(){location.reload()},2500*(n+1));
 document.querySelector(".boot").innerHTML='<p>Citrus did not finish loading. Your data is safe.</p><button class="btn primary" type="button" onclick="sessionStorage.removeItem(\'citrus.late\');location.reload()">Try again</button>'}</script>
-<script type="module" src="js/app.js" onerror="citrusLate()" onload="try{sessionStorage.removeItem('citrus.late')}catch(e){}"></script>
+<script>/* an old file beside a new one loads but cannot start: that is an error of the page, not of the script. The count is cleared only once Citrus is up */
+addEventListener("error",function(e){if(e.message&&String(e.filename||"").indexOf(location.origin)===0)citrusLate()});addEventListener("load",function(){setTimeout(function(){if(!document.querySelector(".boot"))try{sessionStorage.removeItem("citrus.late")}catch(e){}},1500)})</script>
+<script type="module" src="js/app.js" onerror="citrusLate()"></script>
 </body>
 </html>
