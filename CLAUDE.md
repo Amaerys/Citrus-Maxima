@@ -14,6 +14,7 @@ The hub of the owner's family of apps: Today (a 24-hour dial round the shift, an
 - `organise.js`: keeps the apps' Drive folders in order. `registry.js`: every app with its id, name, address and folder. `backup.js`: the one backup. `planjson.js`: what the other apps read from Citrus.
 - `ui-box.js` (the one box and its search), `parse.js` (understanding a line), `outbox.js` (the way to the other apps), `find.js` (the search list), `more.js` (the second synced file), `dayplan.js` and `ui-day.js` (the day around the shift, the two short sheets), `updates.js` (a new release takes over whole), `seventies.js` (the drawn art, never edited here), `windows.js` (a page made of windows; shared with Opus, knows no app), `today-windows.js` (what each window of Today says), `cards.js` (fold, order, hide), `hold.js`, `hint.js` (the "?"), `icons.js` (every small drawing), `places.js`.
 - `mind/`: Mind's own store (`store.js`), rules (`mind.js`, `journal.js`, `notes.js`) and screens (`*-ui.js`). `mind-sync.js` ties it to Drive. `mind/roster.js` reads shifts for Mind, `mind/feed.js` the notes of the other apps, `mind/people.js` small facts about people.
+- `docs/js/feedback.js` (24/12/2026, shared by all the apps, the same file everywhere): "Needs a fix or an idea", the last thing in Settings and a row in the hold menus. It keeps a line (and a picture) here and sends it to the owner's own Drive, tag `citrusFeedback`; Claude reads it only when the owner asks. The apps never call Claude. Its key is `citrus.feedback`.
 
 ## 3. Run, test, release
 ```

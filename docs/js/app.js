@@ -1,6 +1,7 @@
 // Citrus Maxima 3 — the hub of the family, rebuilt 15/12/2026 for citrus.citrusgrove.dev. Lean hub (owner's choice): Today, Plan,
 // Mind (Bergamot folded in, 3.1), Apps, Settings. Shifts only from Opus; two-way calendar; nothing planned until accepted. This file: the shell, tabs, wide
 // cockpit, deep links, keys and gamepad, the sync timer and notifications.
+import { createFeedback, openFix } from './feedback.js';
 import { h, toast, keyOf } from './util.js';
 import * as G from './google.js';
 import * as ST from './store.js';
@@ -76,7 +77,8 @@ function winSheet(kids) {
   const name = () => { const t = box.querySelector('h2')?.textContent; if (t) { el.querySelector('.sheet-h h2').textContent = t; el.setAttribute('aria-label', t); } }; name(); queueMicrotask(name);
   return { close: () => { if (open) close(); }, box: el };
 }
-const WB = createBoard({
+const fb = createFeedback({ key: 'citrus.feedback', app: 'citrus', name: 'Citrus', version: VERSION, screen: () => ({ today: 'Today', plan: 'Plan', mind: 'Mind', apps: 'Apps', settings: 'Settings' })[view.tab] || '', signedIn: () => G.isSignedIn(), api: (u, o) => G.gfetch(u, o) });   // "Needs a fix or an idea": to his own Drive, for Claude to read when he asks
+const WB = createBoard({ fix: (d) => openFix({ kind: 'window', id: d.id, title: d.name }),
   defs: () => todayWindows(() => render()), kinds: [['work', 'Shift day'], ['off', 'Day off']], kindNow: () => (SH.dayOf(model(), keyOf(new Date())).kind === 'work' ? 'work' : 'off'),
   load: (k) => ST.setting(rt.s, k), save: (k, v) => update((s) => ST.withSetting(s, k, v), { quiet: true }), always,
   base: () => { const l = ['now', 'box', ...pageOrder()]; if (wide()) l.splice(3, 0, 'goals', 'days', view.ck === 'mind' ? 'mindtab' : 'appstab'); return l.map((id) => ({ id, size: 'm' })); },

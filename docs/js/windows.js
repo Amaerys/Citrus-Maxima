@@ -2,6 +2,7 @@
 // it runs in. The app hands over its windows (what each can show), where a page is kept, and its own sheet, toast and redraw.
 //
 //   const board = createBoard({ defs, kinds, kindNow, load, save, base, wideFrom, sheet, toast, render })
+//   fix(def)            (from the app, optional) "Needs a fix or an idea" about this window, a row in its menu
 //   board.natural(el)   the app's own page, before anything was arranged: its windows (elements with data-win) learn the hold
 //   board.page(now)     the arranged page as an element, or null while the owner has not arranged this one
 //   board.after(root)   after the app put the page in the document: heights, focus
@@ -55,6 +56,7 @@ export const spanOf = (size, cols) => (size === 's' ? 1 : size === 'x' ? cols : 
 
 // ───────── drawn marks
 const PATHS = {
+  say: 'M4 5.5h16V16h-8.5L7 20v-4H4zM8.5 9h7M8.5 12.3h4.5',
   arrange: 'M4 5h7v6H4zM13 5h7v10h-7zM4 13h7v6H4zM13 17h7v2h-7z', size: 'M4 10V4h6M20 14v6h-6M4 4l7 7M20 20l-7-7', edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', off: 'M6 6l12 12M18 6L6 18',
   add: 'M12 5v14M5 12h14', undo: 'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3', top: 'M5 4h14M12 20V8M7 13l5-5 5 5', more: 'M5 12h.01M12 12h.01M19 12h.01', done: 'M5 12l5 5 9-11', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
 };
@@ -65,7 +67,7 @@ export function mark(name, size = 20) {
 }
 
 // ───────── the board
-export function createBoard({ defs, kinds, kindNow, load, save, base, wideFrom = 1000, sheet, toast, render, always = () => [], fresh = () => {} }) {
+export function createBoard({ defs, kinds, kindNow, load, save, base, wideFrom = 1000, sheet, toast, render, always = () => [], fresh = () => {}, fix = null }) {
   const ids = kinds.map(k => k[0]), nameOf = (k) => kinds.find(x => x[0] === k)?.[1] || k;
   let edit = null, sel = '', lift = [], undo = [], drag = null, waiting = false, live = null, ro = null, addOpen = null;
   const def = (id) => defs().find(d => d.id === id), wide = () => window.innerWidth >= wideFrom, slot = () => (wide() ? 'Wide' : 'Phone');
@@ -113,7 +115,7 @@ export function createBoard({ defs, kinds, kindNow, load, save, base, wideFrom =
     const d = def(id); if (!d) return; const it = cur().items.find(x => x.id === id) || { size: 'm' }, l = sizesOf(d), row = (m, text, meta, run) => h('button', { class: 'menu-row', type: 'button', onClick: () => { ref.close(); run(); } }, h('span', { class: 'menu-ic' }, mark(m)), h('span', { class: 'grow' }, h('b', {}, text), meta ? h('small', {}, meta) : null));
     const ref = sheet([h('h2', {}, d.name), h('div', { class: 'small muted' }, 'This window on your page'), l.length > 1 ? sizeRow(id, it, () => ref.close()) : null, h('div', { class: 'menu-rows' },
       row('arrange', 'Move', 'opens the page for arranging', () => start(id)), row('top', 'Put on top', '', () => act.top(id)), d.set?.length ? row('edit', 'Edit', 'what it shows', () => editSheet(id)) : null,
-      row('off', 'Take off the page', 'your data stays, Add window brings it back', () => act.off(id)), row('add', 'Add window', '', () => { start(); addSheet(); }))]);
+      row('off', 'Take off the page', 'your data stays, Add window brings it back', () => act.off(id)), row('add', 'Add window', '', () => { start(); addSheet(); }), fix ? row('say', 'Needs a fix or an idea', '', () => setTimeout(() => fix(d), 60)) : null)]);
     ref.box?.classList.add('menu-sheet');
   }
   const sizeRow = (id, it, then) => { const l = sizesOf(def(id)), on = l.includes(it.size) ? it.size : l[l.length - 1]; return h('div', { class: 'wn-sizes', role: 'group', 'aria-label': 'Size' }, l.map(s => h('button', { type: 'button', class: `wn-size sz-${s} ${on === s ? 'on' : ''}`, 'aria-pressed': String(on === s), onClick: () => { then?.(); act.to(id, s); } }, h('i', { 'aria-hidden': 'true' }), sizeName(s)))); };

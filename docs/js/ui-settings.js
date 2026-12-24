@@ -1,4 +1,5 @@
 // Settings: Google, how this device looks, the planner's rules, calendars, notifications, the Drive organiser, and your data.
+import { fixRow } from './feedback.js';
 import { h, hm, toMin, ago, toast } from './util.js';
 import * as G from './google.js';
 import * as ST from './store.js';
@@ -61,6 +62,7 @@ export function renderSettings(rerender) {
       btn('Download a backup', () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(rt.s, null, 1)], { type: 'application/json' })), download: `citrus-backup-${new Date().toISOString().slice(0, 10)}.json` }); document.body.append(a); a.click(); a.remove(); }, 'sm ghost'));
   return [g, ...folds('settings', [{ id: 'look', name: 'Look on this device', el: look }, { id: 'times', name: 'Your usual times', el: times }, { id: 'calendar', name: 'Calendar', el: cal, shut: true }, { id: 'bells', name: 'Notifications', el: bells, shut: true },
     { id: 'backup', name: 'One backup of all your apps', el: backupCard(rerender), shut: true }, { id: 'drive', name: 'Drive', el: drive, shut: true }, { id: 'data', name: 'Your data', el: data, shut: true }]),
+    fixRow(),
     h('p', { class: 'tiny dim center' }, `Citrus ${VERSION} · citrus.citrusgrove.dev`),
   ];
 }

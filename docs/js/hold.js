@@ -6,12 +6,18 @@
 //     there) and never inside something that scrolls sideways itself (the roster grid, a wide table).
 // Everything a hold opens must also be reachable by an ordinary press: a hold is the short way, never the only way.
 
+/** The finger that held is still down when the menu opens. Some phones send a tap when it lifts, and that tap would press whatever stands
+ *  under it in the menu: swallow it, unless a new press started first. */
+export function eatLift() {
+  const off = () => { document.removeEventListener('click', eat, true); document.removeEventListener('pointerdown', off, true); }, eat = (e) => { off(); if (e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } };
+  document.addEventListener('click', eat, true); document.addEventListener('pointerdown', off, true);
+}
 /** Press and hold, or right click. `run(event)` gets the event that fired it. `skip(target)` true: that part keeps its own hold (2.34). */
 export function onHold(el, run, ms = 450, skip = null) {
   let t = 0, x = 0, y = 0, held = false, at = 0; const stop = () => { clearTimeout(t); t = 0; el.classList.remove('holding'); };
   const fire = (e) => { stop(); held = true; at = Date.now(); try { navigator.vibrate?.(12); } catch {} run(e); };
   el.classList.add('can-hold');
-  el.addEventListener('pointerdown', (e) => { if (e.button || skip?.(e.target)) return; held = false; x = e.clientX; y = e.clientY; el.classList.add('holding'); clearTimeout(t); t = setTimeout(() => fire(e), ms); });
+  el.addEventListener('pointerdown', (e) => { if (e.button || skip?.(e.target)) return; held = false; x = e.clientX; y = e.clientY; el.classList.add('holding'); clearTimeout(t); t = setTimeout(() => { fire(e); eatLift(); }, ms); });
   el.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 9) stop(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, stop);
   // a right click opens it at once; an Android long press also sends "contextmenu", after the timer has already fired

@@ -125,7 +125,7 @@ export function reviewsCard({ compact = false } = {}) {
       h('div', { class: 'row' }, appLogo(m, 22), h('b', { class: 'grow' }, `${m.name} · ${r.kind} of ${r.week.start.slice(8)}/${r.week.start.slice(5, 7)}`), r.score ? chip(`${r.score.value}/100`, '', { title: r.score.why }) : null, btn('Open', () => openApp(r.app), 'sm ghost')),
       h('div', { class: 'small' }, r.headline), r.focus.length ? h('div', { class: 'tiny dim' }, `Next week: ${r.focus.join(' · ')}`) : null,
       ...r.needsYou.map((t) => h('div', { class: 'tiny warn' }, `Needs you: ${t}`)), r.shipped.length ? h('div', { class: 'tiny dim' }, `Fixed: ${r.shipped.map((x) => `${x.version} ${x.what}`).join(' · ')}`) : null); }),
-    h('div', { class: 'tiny dim' }, 'Written each week by Claude from what each app sends. Suggestions are taken inside the app.'));
+    h('div', { class: 'tiny dim' }, 'Reviews you asked Claude for. Suggestions are taken inside the app.'));
 }
 /** One card that fails never takes the screen with it: it is left out, and the fault is written down for the next look. */
 export const safe = (make, name) => { try { return make(); } catch (e) { console.error(name, e); return null; } };
