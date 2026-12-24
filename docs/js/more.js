@@ -5,6 +5,7 @@
 //   days:  a day you wanted lighter or fuller         road:   how far your German was, day by day
 // Same rules as store.js: every record has `id` and `u` (when it changed), the newest wins, a deletion leaves a tombstone, and a merge
 // gives the same result in either order. A list this version does not know is kept as it is.
+import { shelf } from './store.js';
 export const KEY = 'citrus.more.v1', FILE = 'citrus-more.json';
 const MAPS = ['box', 'money', 'papers', 'days', 'road'];
 const obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -50,5 +51,5 @@ export function prune(s, now = Date.now()) {
   return o;
 }
 export const lastChange = (s) => Math.max(0, ...Object.values(s?.maps || {}).flatMap((m) => Object.values(m).map((r) => +r.u || 0)), ...Object.values(s?.tomb || {}).map(Number));
-export function load() { try { return normalize(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return blank(); } }
-export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
+const mine = shelf(KEY, { normalize, merge, blank });
+export const load = mine.load, fresh = mine.fresh, save = mine.save;

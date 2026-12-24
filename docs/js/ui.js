@@ -3,6 +3,7 @@ import { h, toast } from './util.js';
 import { deepLink, liveId } from './registry.js';
 import { rt } from './sync.js';
 import { ico } from './icons.js';
+import { giveBack } from './typing.js';
 
 export const card = (attrs, ...kids) => h('section', { class: `card ${attrs?.class || ''}`, ...(attrs || {}), class: `card ${attrs?.class || ''}`.trim() }, ...kids);
 export const title = (text, ...right) => h('div', { class: 'card-h' }, h('h2', {}, text), right.length ? h('div', { class: 'card-r' }, ...right) : null);
@@ -30,7 +31,7 @@ export function sheet(titleText, body, { onClose } = {}) {
     if (e.key === 'Escape') { e.stopPropagation(); close(); }
     if (e.key === 'Tab') { const f = [...box.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled); if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
   });
-  document.body.append(wrap); stack.push(close);
+  document.body.append(wrap); stack.push(close); giveBack(box);
   requestAnimationFrame(() => (box.querySelector('input,select,textarea') || box).focus({ preventScroll: true }));
   return close;
 }

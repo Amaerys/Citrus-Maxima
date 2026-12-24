@@ -40,26 +40,57 @@ export const rt = {
   citrusFolder: '', dirty: false,
 };
 export const model = () => SH.parse(rt.shiftsRaw);
-MSY.onChange(() => { clearTimeout(mindTimer); mindTimer = setTimeout(() => { if (G.isSignedIn()) syncAll({ light: true }).catch(() => {}); }, 3000); });
-let mindTimer = 0;
+MSY.onChange(() => soon(3000));
 // 3.2 reads more from each status (dates): files read by an older Citrus are read once more
 if (ST.cacheGet('reader', 1) !== 2) { rt.files = {}; ST.cacheSet('files', {}); ST.cacheSet('reader', 2); }
 const subs = new Set();
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 const notify = () => { for (const f of subs) try { f(); } catch (e) { console.error(e); } };
 let saveTimer = 0;
+/** A light sync in a moment. While one is running it waits its turn: an edit made during a sync must not stay on this device. */
+function soon(ms) { clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (rt.syncing) return soon(1500); if (G.isSignedIn()) syncAll({ light: true }).catch(() => {}); }, ms); }
+const FLAG = { dirty: 'citrus.dirty', moreDirty: 'citrus.more.dirty' };
+/** "Not on Drive yet": kept on the device too, so that it survives closing the app. */
+function mark(k, on) { rt[k] = on; try { on ? localStorage.setItem(FLAG[k], '1') : localStorage.removeItem(FLAG[k]); } catch {} }
+// Another window of Citrus saved something: take it in at once. What was only in this window goes back to the shared copy.
+globalThis.addEventListener?.('storage', (e) => {
+  if (e.key === ST.KEY) { const s = ST.fresh(rt.s); if (s === rt.s) return; rt.s = s; if (canon(ST.merge(null, s)) !== canon(parse(e.newValue, ST.normalize))) ST.save(s); notify(); }
+  else if (e.key === MO.KEY) { const m = MO.fresh(rt.more); if (m === rt.more) return; rt.more = m; if (canon(m) !== canon(parse(e.newValue, MO.normalize))) MO.save(m); notify(); }
+});
+const parse = (t, norm) => { try { return norm(JSON.parse(t)); } catch { return null; } };
+/** The same content gives the same text, whatever order it was put together in. */
+const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((n) => [n, v[n]])) : v));
+/** The two files of Citrus's own data. pull: read what another device wrote. push: only after looking once more for newer writes, so
+ *  neither device writes over the other. A read that fails throws, and the file still counts as unread. */
+const FILES = {
+  dirty: { name: ST.REMOTE_NAME, get: () => rt.s, set: (s) => { rt.s = s; ST.save(s); }, fresh: (s) => ST.fresh(s), norm: ST.normalize, merge: ST.merge, prune: ST.prune },
+  moreDirty: { name: MO.FILE, get: () => rt.more, set: (m) => { rt.more = m; MO.save(m); }, fresh: (m) => MO.fresh(m), norm: MO.normalize, merge: MO.merge, prune: MO.prune },
+};
+async function pull(k) {
+  const F = FILES[k], f = await G.child(rt.citrusFolder, F.name); if (!f || rt.files[f.id] === f.modifiedTime) return f;
+  const r = await G.readJson(f.id);
+  if (r) {
+    const mine = F.fresh(F.get()), both = F.merge(mine, r);
+    if (canon(both) !== canon(F.norm(F.get()))) { F.set(both); notify(); }
+    if (canon(F.prune(both)) !== canon(F.prune(r))) mark(k, true);   // Drive lacks something this device has
+  } else mark(k, true);                                               // unreadable: this device's copy takes its place
+  rt.files[f.id] = f.modifiedTime; return f;
+}
+async function push(k) {
+  const file = await pull(k), F = FILES[k]; rt[k] = false;            // an edit made while the file is on its way sets it again
+  try { const f = await G.putJson(rt.citrusFolder, F.name, F.prune(F.get()), { file }); rt.files[f.id] = f.modifiedTime; } catch (e) { rt[k] = true; throw e; }
+  if (!rt[k]) mark(k, false); else soon(1500);
+}
 /** Change Citrus's own data: saved on this device now, on Drive a few seconds later. */
 export function update(fn, { quiet = false } = {}) {
-  const next = fn(rt.s); if (!next || next === rt.s) return;
-  rt.s = next; ST.save(rt.s); rt.dirty = true; try { localStorage.setItem('citrus.dirty', '1'); } catch {}
-  clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (G.isSignedIn()) syncAll({ light: true }).catch(() => {}); }, 3000);
+  rt.s = ST.fresh(rt.s); const next = fn(rt.s); if (!next || next === rt.s) return;
+  rt.s = next; ST.save(rt.s); mark('dirty', true); soon(3000);
   if (!quiet) notify();
 }
 /** The same for the second file. */
 export function updateMore(fn, { quiet = false } = {}) {
-  const next = fn(rt.more); if (!next || next === rt.more) return;
-  rt.more = next; MO.save(next); rt.moreDirty = true; try { localStorage.setItem('citrus.more.dirty', '1'); } catch {}
-  clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (G.isSignedIn()) syncAll({ light: true }).catch(() => {}); }, 1500);
+  rt.more = MO.fresh(rt.more); const next = fn(rt.more); if (!next || next === rt.more) return;
+  rt.more = next; MO.save(next); mark('moreDirty', true); soon(1500);
   if (!quiet) notify();
 }
 try { if (localStorage.getItem('citrus.dirty')) rt.dirty = true; if (localStorage.getItem('citrus.more.dirty')) rt.moreDirty = true; } catch {}
@@ -87,7 +118,8 @@ async function readStatus(app) {
 async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]).catch((e) => ({ error: e })); } })); return out; }
 
 export async function syncAll({ manual = false, light = false } = {}) {
-  if (!G.isSignedIn() || rt.syncing) return { skipped: true };
+  if (!G.isSignedIn()) return { skipped: true };
+  if (rt.syncing) { if (rt.dirty || rt.moreDirty || MSY.isDirty()) soon(1500); return { skipped: true }; }
   const run = async () => {
     rt.syncing = true; rt.problems = []; notify();
     const step = async (label, fn) => { try { return await fn(); } catch (e) { if (e.auth) throw e; rt.problems.push(`${label}: ${e.message}`); return null; } };
@@ -98,18 +130,9 @@ export async function syncAll({ manual = false, light = false } = {}) {
       if (!rt.citrusFolder) {   // a brand-new Drive: make it in 00 Hub
         const hub = await G.tagged('hub', 'citrusArea'); rt.citrusFolder = (await G.mkdir('Citrus', hub || undefined, { citrusApp: 'citrus' })).id; G.forgetTags();
       }
-      const remote = await step('state', () => G.child(rt.citrusFolder, ST.REMOTE_NAME));
-      if (remote && rt.files[remote.id] !== remote.modifiedTime) {
-        const r = await step('state', () => G.readJson(remote.id));
-        if (r) { const merged = ST.merge(rt.s, r); if (JSON.stringify(merged) !== JSON.stringify(rt.s)) { rt.s = merged; ST.save(rt.s); notify(); } }
-        rt.files[remote.id] = remote.modifiedTime;
-      }
-      const more = await step('second file', () => G.child(rt.citrusFolder, MO.FILE));
-      if (more && rt.files[more.id] !== more.modifiedTime) {
-        const r = await step('second file', () => G.readJson(more.id)); if (r) { const m = MO.merge(rt.more, r); if (JSON.stringify(m) !== JSON.stringify(MO.merge(null, rt.more))) { rt.more = m; MO.save(m); notify(); } if (JSON.stringify(m) !== JSON.stringify(MO.merge(null, r))) rt.moreDirty = true; }
-        rt.files[more.id] = more.modifiedTime;
-      }
-      if (!rt.s.imported) await step('import', importOld);
+      const read = await step('state', async () => { await pull('dirty'); return true; });
+      await step('second file', () => pull('moreDirty'));
+      if (read && !rt.s.imported) await step('import', importOld);
       // Mind (journal, notes, tasks, habits): its own file next to the state; the old Citrus's Mind comes over once
       await step('mind', () => MSY.syncMind(G, rt.citrusFolder, rt.files));
       if (!MS.get().migrated) await step('mind import', async () => { const r = await MSY.importOld(G, rt.citrusFolder, { getS: () => rt.s, update }); if (r) { rt.mindImport = r; notify(); } if (MSY.isDirty()) await MSY.syncMind(G, rt.citrusFolder, rt.files); });
@@ -119,6 +142,7 @@ export async function syncAll({ manual = false, light = false } = {}) {
         const got = await pool(apps, 6, (id) => readStatus(id));
         const next = {}; apps.forEach((id, i) => { const v = got[i]; if (v && !v.error) next[id] = v; else if (v?.error) { if (v.error.auth) throw v.error; rt.problems.push(`${id}: ${v.error.message}`); if (rt.statuses[id]) next[id] = rt.statuses[id]; } });
         setCache('statuses', next);
+        { const was = MS.get(), kept = M.keepLinked(was, next); if (kept !== was) MS.update((s) => M.keepLinked(s, next), { silent: true }); }
         await step('shifts', async () => {
           const opus = await G.tagged('mandarin'); if (!opus) return;
           const f = await G.child(opus, 'shifts.json'); if (!f) return;
@@ -139,13 +163,13 @@ export async function syncAll({ manual = false, light = false } = {}) {
         });
         if (manual || Date.now() - rt.reviewsAt > 3 * 3600000) await step('reviews', async () => { setCache('reviews', await RV.refresh(G, rt.reviews)); rt.reviewsAt = Date.now(); });
         await step('search', readIndex);
-        const rec = IN.record(rt.s, rt.statuses); if (rec !== rt.s) { rt.s = rec; ST.save(rt.s); rt.dirty = true; }
+        const rec = IN.record(rt.s, rt.statuses); if (rec !== rt.s) { rt.s = rec; ST.save(rt.s); mark('dirty', true); }
       }
       // 3. write back: state, plan.json, the Citrus calendar
-      if (rt.dirty) await step('save', async () => { const f = await G.putJson(rt.citrusFolder, ST.REMOTE_NAME, ST.prune(rt.s)); rt.files[f.id] = f.modifiedTime; rt.dirty = false; try { localStorage.removeItem('citrus.dirty'); } catch {} });
+      if (rt.dirty) await step('save', () => push('dirty'));
       // the one box: what the apps have answered, then what still has to reach them
-      { const m = remember(OUT.confirm(rt.more, rt.statuses), rt.statuses); if (m !== rt.more) { rt.more = m; MO.save(m); rt.moreDirty = true; } }
-      if (rt.moreDirty) await step('second file', async () => { const f = await G.putJson(rt.citrusFolder, MO.FILE, MO.prune(rt.more)); rt.files[f.id] = f.modifiedTime; rt.moreDirty = false; try { localStorage.removeItem('citrus.more.dirty'); } catch {} });
+      { const m = remember(OUT.confirm(rt.more, rt.statuses), rt.statuses); if (m !== rt.more) { rt.more = m; MO.save(m); mark('moreDirty', true); } }
+      if (rt.moreDirty) await step('second file', () => push('moreDirty'));
       { const o = OUT.file(rt.more, rt.statuses), sig = JSON.stringify(o.items); if (sig !== ST.cacheGet('outboxSig', '[]')) await step('hand-over', async () => { await G.putJson(rt.citrusFolder, OUT.FILE, o); ST.cacheSet('outboxSig', sig); }); }
       { const m = MS.get(); if (factsList(m).length || Object.keys(m.deleted || {}).some((k) => k.startsWith('fact:'))) await step('people', () => G.putJson(rt.citrusFolder, FACTS_FILE, factsFile(m))); }
       if (rt.s.imported) await step('plan.json', () => G.putJson(rt.citrusFolder, 'plan.json', PJ.build({ s: rt.s, model: model(), suggestions: suggestions(10).list })));
@@ -160,7 +184,7 @@ export async function syncAll({ manual = false, light = false } = {}) {
       return { ok: true, problems: rt.problems };
     } finally { rt.syncing = false; notify(); }
   };
-  return navigator.locks ? navigator.locks.request('citrus-drive', { ifAvailable: true }, (lock) => (lock ? run() : { skipped: true })) : run();
+  return navigator.locks ? navigator.locks.request('citrus-drive', { ifAvailable: true }, (lock) => { if (lock) return run(); if (rt.dirty || rt.moreDirty || MSY.isDirty()) soon(4000); return { skipped: true }; }) : run();
 }
 /** Names for the one search: an app's data is read again only when its status says it changed, and at most every ten minutes. */
 async function readIndex() {
@@ -179,7 +203,7 @@ async function importOld() {
   let s = rt.s;
   for (const m of ['goals', 'aims', 'resolutions', 'blocks']) for (const r of got[m]) if (!s[m][r.id] && !s.tomb[r.id]) s = ST.put(s, m, r);
   if (!ST.live(s, 'goals').length) for (const g of ST.DEFAULT_GOALS) s = ST.put(s, 'goals', g);
-  rt.s = { ...s, imported: Date.now() }; ST.save(rt.s); rt.dirty = true; notify();
+  rt.s = { ...s, imported: Date.now() }; ST.save(rt.s); mark('dirty', true); notify();
 }
 export const backupList = () => (rt.citrusFolder ? BK.listBackups(G, rt.citrusFolder) : Promise.resolve([]));
 /** One dated file of every app on Drive (backup.js). say(name): what is being read. → { file, name, backup } */

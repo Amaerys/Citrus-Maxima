@@ -22,11 +22,10 @@ import { openBox } from './ui-box.js';
 
 const redraw = () => document.dispatchEvent(new Event('citrus:render')), hrs = (v) => (v < 1 ? `${Math.round(v * 60)} min` : `${v < 10 ? Math.round(v * 2) / 2 : Math.round(v)} h`);
 const paperMap = () => rt.more.maps.papers || {}, live = (m) => ST.live(rt.s, m), ui = { steps: false, papers: false };
-const AIM = { B1: /\bB1\b/i, B2: /\bB2\b/i, apply: /paper|approbation/i, fsp: /fachsprach/i, kp: /kenntnis/i, post: /training post|first post/i };
 function tick(id, done, on = keyOf(new Date())) {
   const was = paperMap()[id] || null, before = rt.s; updateMore((m) => MO.put(m, 'papers', { id, done, on: done ? on : '' }), { quiet: true });
-  if (AIM[id]) update((s) => { let o = s; for (const a of ST.live(s, 'aims')) if ((a.milestones || []).some((m) => AIM[id].test(m.title) && !!m.done !== done)) o = ST.put(o, 'aims', { ...a, milestones: a.milestones.map((m) => (AIM[id].test(m.title) ? { ...m, done } : m)) }); return o; });
-  redraw(); if (done) toast('Ticked', '', { label: 'Undo', run: () => { updateMore((m) => (was ? MO.put(m, 'papers', was) : MO.remove(m, 'papers', id)), { quiet: true }); if (rt.s !== before && AIM[id]) update(() => before); redraw(); } });
+  if (R.AIM_STEP[id]) update((s) => { let o = s; for (const a of ST.live(s, 'aims')) if ((a.milestones || []).some((m) => R.AIM_STEP[id].test(m.title) && !!m.done !== done)) o = ST.put(o, 'aims', { ...a, milestones: a.milestones.map((m) => (R.AIM_STEP[id].test(m.title) ? { ...m, done } : m)) }); return o; });
+  redraw(); if (done) toast('Ticked', '', { label: 'Undo', run: () => { updateMore((m) => (was ? MO.put(m, 'papers', was) : MO.remove(m, 'papers', id)), { quiet: true }); if (rt.s !== before && R.AIM_STEP[id]) update(() => before); redraw(); } });
 }
 const box = (x, onTick, sub, extra) => h('div', { class: `rd-row ${x.done ? 'done' : ''}` }, h('button', { type: 'button', class: 'rd-tick', role: 'checkbox', 'aria-checked': String(x.done), 'aria-label': x.t, onClick: onTick }, x.done ? ico('check', 18) : null), h('div', { class: 'grow' }, h('div', { class: 'dl-n' }, x.t), sub ? h('div', { class: 'dl-w' }, sub) : null), extra || null);
 function numbers(now) {

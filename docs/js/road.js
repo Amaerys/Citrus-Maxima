@@ -64,7 +64,8 @@ export const PAPERS = [
   { id: 'police', t: 'Police records', fresh: true, why: 'From every country you lived in during the last five years. Arabic ones need a sworn translation.' }, { id: 'standing', t: 'Good standing certificate', fresh: true, why: 'From every country where you worked as a doctor.' },
   { id: 'police-de', t: 'German police certificate, type O', fresh: true, why: 'From the Federal Office of Justice.' }, { id: 'fit', t: 'Medical fitness certificate', fresh: true, why: 'A doctor fills in Anlage 3.' },
 ];
-const AIM_STEP = { B1: /\bB1\b/i, B2: /\bB2\b/i, apply: /paper|approbation/i, fsp: /fachsprach/i, kp: /kenntnis/i, post: /training post|first post/i };
+/** Which milestone of the aim ticks which step. One table for the page and for the tick. "Papers started" is not "handed in". */
+export const AIM_STEP = { B1: /\bB1\b/i, B2: /\bB2\b/i, apply: /(paper|application|approbation|document).*(hand|sent|send|submit|filed)|(hand|send|submit).*(paper|application|approbation|document)/i, fsp: /fachsprach/i, kp: /kenntnis/i, post: /training post|first post/i };
 /** Steps with what you ticked here (papers in the second file) or in the aim. A tick here is the newest word on it. */
 export function steps(papers, aims = []) {
   const ms = aims.flatMap((a) => a.milestones || []);

@@ -38,11 +38,12 @@ function hero(now) {
   const blocks = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped');
   const sug = suggestions(7, now).days[k]?.blocks || [];
   const d = SH.dayOf(m, k);
-  const big = f.when === 'tail' ? SH.shiftTitle(f.day) : f.when === 'now' || f.when === 'later' ? SH.shiftTitle(d) : f.when === 'leave' ? (d.label || 'Leave') : SH.tailEnd(m, k) ? 'Off, after a night' : d.kind === 'work' ? 'Shift done' : SH.beyond(m, k) ? 'Rota not loaded' : d.kind === 'unknown' ? 'No shift info yet' : 'Day off';
-  const sub = f.when === 'tail' ? `since yesterday · until ${hm(f.endsAt)}` : (f.when === 'now' || f.when === 'later') && d.start != null ? `${hm(d.start)}–${hm(d.end)} · ${fmtDur(d.end - d.start)}${d.with?.length ? ` · with ${d.with.slice(0, 3).join(', ')}` : ''}` : f.when === 'tomorrow' && f.day.kind === 'work' && f.day.start != null ? `Tomorrow ${SH.shiftTitle(f.day)} ${hm(f.day.start)}–${hm(f.day.end)}` : f.when === 'tomorrow' && f.day.kind === 'leave' ? 'Tomorrow: leave' : f.when === 'tomorrow' && f.day.kind === 'off' ? 'Tomorrow: off' : f.when === 'tomorrow' && SH.beyond(m, keyOf(addDays(now, 1))) ? 'Tomorrow: the next rota is not in Opus yet' : '';
-  const nm2 = f.when === 'later' && d.start != null ? d.start - (ST.setting(rt.s, 'buffer') ?? 45) : null, ot = d.kind === 'work' && d.overtime && typeof d.overtime === 'object' ? d.overtime : null;
-  const say = [sub, nm2 != null ? (nm < nm2 ? `leave by ${hm(nm2)}` : 'time to leave') : f.when === 'now' && d.end != null ? `${fmtDur(d.end - nm)} left` : '', ot ? `also ${ot.label || 'overtime'}${ot.start != null ? ` ${hm(ot.start)}` : ''}` : ''].filter(Boolean);
-  const progress = f.when === 'now' && d.start != null ? h('div', { class: 'prog' }, h('i', { style: { width: `${Math.min(100, ((nm - d.start) / (d.end - d.start)) * 100)}%` } })) : null;
+  const pt = f.when === 'now' || f.when === 'later' ? SH.partAt(d, nm) : null;   // the shift or the overtime beside it: what runs now or comes next
+  const big = f.when === 'tail' ? SH.shiftTitle(f.day) : f.when === 'now' || f.when === 'later' ? (pt?.title || SH.shiftTitle(d)) : f.when === 'leave' ? (d.label || 'Leave') : SH.tailEnd(m, k) ? 'Off, after a night' : d.kind === 'work' ? 'Shift done' : SH.beyond(m, k) ? 'Rota not loaded' : d.kind === 'unknown' ? 'No shift info yet' : 'Day off';
+  const sub = f.when === 'tail' ? `since yesterday · until ${hm(f.endsAt)}` : pt ? `${hm(pt.start)}–${hm(pt.end)} · ${fmtDur(pt.end - pt.start)}${!pt.overtime && d.with?.length ? ` · with ${d.with.slice(0, 3).join(', ')}` : ''}` : f.when === 'tomorrow' && f.day.kind === 'work' && f.day.start != null ? `Tomorrow ${SH.shiftTitle(f.day)} ${hm(f.day.start)}–${hm(f.day.end)}` : f.when === 'tomorrow' && f.day.kind === 'leave' ? 'Tomorrow: leave' : f.when === 'tomorrow' && f.day.kind === 'off' ? 'Tomorrow: off' : f.when === 'tomorrow' && SH.beyond(m, keyOf(addDays(now, 1))) ? 'Tomorrow: the next rota is not in Opus yet' : '';
+  const later = pt && nm < pt.start, nm2 = later ? pt.start - (ST.setting(rt.s, 'buffer') ?? 45) : null, ot = d.kind === 'work' && d.overtime && typeof d.overtime === 'object' && !pt?.overtime ? d.overtime : null;
+  const say = [sub, nm2 != null ? (nm < nm2 ? `leave by ${hm(nm2)}` : 'time to leave') : pt ? `${fmtDur(pt.end - nm)} left` : '', ot ? `also ${ot.label || 'overtime'}${ot.start != null ? ` ${hm(ot.start)}` : ''}` : ''].filter(Boolean);
+  const progress = pt && !later ? h('div', { class: 'prog' }, h('i', { style: { width: `${Math.min(100, ((nm - pt.start) / (pt.end - pt.start)) * 100)}%` } })) : null;
   return card({ class: 'hero' },
     h('div', { class: 'hero-grid' },
       h('div', { class: 'hero-w' },
@@ -55,7 +56,7 @@ function hero(now) {
 /** One card, one line per app: press a line for the rest and its shortcuts. Opus is the card above, so it only comes in when it wants something. */
 let openRow = '';
 function appsCard(now) {
-  const list = familyApps().map((a) => ({ a, st: rt.statuses[a.id] })).filter((x) => x.st).map((x) => ({ ...x, info: SS.lines(x.st, now), date: datesNear(x.a.id, now) })).filter((x) => (x.a.id === 'mandarin' ? x.st.pending?.length : x.info.lines.length || x.date)).sort((x, y) => y.info.score - x.info.score);
+  const list = familyApps().map((a) => ({ a, st: rt.statuses[a.id] })).filter((x) => x.st).map((x) => ({ ...x, info: SS.lines(x.st, now), date: datesNear(x.a.id, now) })).filter((x) => (x.a.id === 'mandarin' ? !SS.isStale(x.st, now) && x.st.pending?.length : x.info.lines.length || x.date)).sort((x, y) => y.info.score - x.info.score);
   if (!list.length) return null; const show = list.slice(0, 5);
   return card({ class: 'apps-now' }, title('From your apps', btn('All apps', () => document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'apps' })), 'sm ghost')), ...show.map(({ a, st, info, date }) => {
     const m = SS.meta(a.id, st), lines = a.id === 'mandarin' ? st.pending : info.lines, first = date ? `${date.title} ${inDays(date.date, now)}` : lines[0], on = openRow === a.id, rest = date ? lines : lines.slice(1);

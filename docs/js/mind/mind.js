@@ -158,6 +158,13 @@ export function habitDone(s, h, key, apps, todayKey) {
   if (c) return c.v === 1;
   return !!autoDone(s, h, key, apps, todayKey);
 }
+/** What another app says is done today, written down on that day: an app only ever tells its today, so without this a linked habit forgot
+ *  every day but this one. Your own tap always wins, un-ticking too. → state (the same one when nothing is new) */
+export function keepLinked(s, apps, now = new Date()) {
+  const k = keyOf(now); let out = s;
+  for (const h of activeHabits(s)) if (h.link && h.link !== LINK_JOURNAL && !s.habitLog?.[h.id]?.[k] && autoDone(s, h, k, apps, k)) out = { ...out, habitLog: { ...out.habitLog, [h.id]: { ...(out.habitLog?.[h.id] || {}), [k]: { v: 1, at: Date.now(), auto: 1 } } } };
+  return out;
+}
 export function autoDone(s, h, key, apps, todayKey) {
   if (!h.link) return false;
   if (h.link === LINK_JOURNAL) return rec(s.journal).some(e => e.date === key);

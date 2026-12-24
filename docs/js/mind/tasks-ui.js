@@ -87,7 +87,7 @@ function habitDots(hb, days = 7) {
   return wrap;
 }
 export function habitRow(hb, { dots = true } = {}) {
-  const s = S(), n = now(), tk = keyOf(n), a = ctx.apps(), done = M.habitDone(s, hb, tk, a, tk), auto = !s.habitLog?.[hb.id]?.[tk] && M.autoDone(s, hb, tk, a, tk);
+  const s = S(), n = now(), tk = keyOf(n), a = ctx.apps(), done = M.habitDone(s, hb, tk, a, tk), cell = s.habitLog?.[hb.id]?.[tk], auto = cell ? !!cell.auto && cell.v === 1 : M.autoDone(s, hb, tk, a, tk);
   const due = M.habitDue(hb, n), st = M.habitStreak(s, hb, n, a), color = areaColor(M.habitArea(s, hb, ctx.goals()));
   const wk = hb.freq?.type === 'weekly' ? M.habitWeekCount(s, hb, M.weekStartOf(n), n, a) : null, aim = aimTitle(hb.aimId);
   const linkName = hb.link === M.LINK_JOURNAL ? 'your journal' : hb.link ? hb.link.split(':')[0] : '';

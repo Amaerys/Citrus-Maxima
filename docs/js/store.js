@@ -57,7 +57,7 @@ export function merge(a, b) {
     }
   }
   for (const k of new Set([...Object.keys(a.settings), ...Object.keys(b.settings)])) {
-    const x = a.settings[k], y = b.settings[k]; out.settings[k] = !x ? y : !y ? x : (y.u || 0) >= (x.u || 0) ? y : x;
+    const x = a.settings[k], y = b.settings[k]; out.settings[k] = !x ? y : !y ? x : (y.u || 0) !== (x.u || 0) ? ((y.u || 0) > (x.u || 0) ? y : x) : JSON.stringify(y) > JSON.stringify(x) ? y : x;
   }
   out.seen = { ...a.seen }; for (const [k, u] of Object.entries(b.seen)) out.seen[k] = Math.max(out.seen[k] || 0, u);
   out.metricLog = { ...a.metricLog };
@@ -98,8 +98,21 @@ export function importOldPlan(plan, now = Date.now()) {
 }
 
 // ── device storage ──
-export function load() { try { return normalize(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return blank(); } }
-export function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
+/** One saved copy on this device, shared by every open window (the installed app and a tab): what another window saved since we last
+ *  looked is merged in before we save, never written over. */
+export function shelf(key, { normalize, merge, blank }) {
+  let last = null;
+  const raw = () => { try { return localStorage.getItem(key); } catch { return null; } };
+  const read = (t) => { try { return normalize(JSON.parse(t || 'null')); } catch { return blank(); } };
+  return {
+    load() { last = raw(); return read(last); },
+    /** Has another window saved? → ours and theirs together, else the same object. */
+    fresh(s) { const t = raw(); if (!t || t === last) return s; last = t; return merge(s, read(t)); },
+    save(s) { try { const t = JSON.stringify(s); localStorage.setItem(key, t); last = t; return true; } catch { return false; } },
+  };
+}
+const mine = shelf(KEY, { normalize, merge, blank });
+export const load = mine.load, fresh = mine.fresh, save = mine.save;
 /** Per-device cache (app statuses, shifts, events, reviews): never synced, safe to lose. */
 export function cacheGet(k, d = null) { try { const v = JSON.parse(localStorage.getItem(`citrus.cache.${k}`) || 'null'); return v ?? d; } catch { return d; } }
 export function cacheSet(k, v) { try { localStorage.setItem(`citrus.cache.${k}`, JSON.stringify(v)); } catch {} }

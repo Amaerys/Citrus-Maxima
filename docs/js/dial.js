@@ -2,7 +2,7 @@
 // indigo), sleep is soft indigo, calendar events blue, plan blocks on an inner ring in their goal's colour (suggestions dashed),
 // and the pip sits at the time now. The centre shows the time and what the shift is doing.
 import { svg, hm, fmtDur, keyOf } from './util.js';
-import { busy, dayOf, isNight, tailEnd, focus, placeOf } from './shifts.js';
+import { busy, dayOf, isNight, tailEnd, focus, partAt, placeOf } from './shifts.js';
 
 export function dial({ model, date, set, events = [], blocks = [], suggestions = [], now = new Date(), colorOf = () => 'var(--seg3)' }) {
   const C = 110, rOut = 92, w = 14, rIn = rOut - w - 5;
@@ -28,7 +28,7 @@ export function dial({ model, date, set, events = [], blocks = [], suggestions =
   if (isToday) { const [x, y] = pt(rOut, nm), deg = (ang(nm) * 180) / Math.PI; parts.push(svg('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: 5, ry: 7.5, transform: `rotate(${deg.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`, class: 'pip-now' })); }
   const f = focus(model, now);
   const line2 = !isToday ? (d.kind === 'work' && d.start != null ? `${placeOf(d)} ${hm(d.start)}–${hm(d.end)}` : d.kind === 'leave' ? 'leave' : 'free')
-    : f.when === 'tail' ? `${placeOf(f.day)} until ${hm(f.endsAt)}` : f.when === 'now' ? `${placeOf(f.day)} · ends in ${fmtDur(f.day.end - nm)}` : f.when === 'later' ? `${placeOf(f.day)} starts in ${fmtDur(f.day.start - nm)}` : f.when === 'leave' ? (f.day.label || 'leave') : tailEnd(model, k) ? 'after a night' : d.kind === 'work' ? 'shift done' : d.kind === 'unknown' ? '' : 'free day';
+    : f.when === 'tail' ? `${placeOf(f.day)} until ${hm(f.endsAt)}` : f.when === 'now' || f.when === 'later' ? (() => { const p = partAt(f.day, nm), n = p.overtime ? 'Overtime' : placeOf(f.day); return nm < p.start ? `${n} starts in ${fmtDur(p.start - nm)}` : `${n} · ends in ${fmtDur(p.end - nm)}`; })() : f.when === 'leave' ? (f.day.label || 'leave') : tailEnd(model, k) ? 'after a night' : d.kind === 'work' ? 'shift done' : d.kind === 'unknown' ? '' : 'free day';
   const t1 = svg('text', { x: C, y: C + 3, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 800, fill: 'var(--text)', class: 'now-t' }); t1.textContent = isToday ? hm(nm) : (placeOf(d) || '—');
   const t2 = svg('text', { x: C, y: C + 21, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)', class: 'dial-sub' }); t2.textContent = line2;
   const label = `Your day as a 24-hour ring: ${line2}${isToday ? `; now ${hm(nm)}` : ''}`;

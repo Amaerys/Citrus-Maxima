@@ -31,8 +31,8 @@ function weekCard(sugList, now) {
     const w = goalWeek(rt.s, g, sugList, now), c = g.color || ST.AREA_COLOR[g.area];
     // German is counted from what you really did (Yuzu's minutes, German films and books), not from what was planned
     const real = /german|deutsch/i.test(g.name) ? germanWeek(rt.s, keyOf(ws)) : null; if (real) w.done = Math.max(w.done, real.total);
-    const planned = w.acc + w.sugg, words = [w.done ? `${fmtDur(w.done)} done` : '', planned ? `${fmtDur(planned)} ${w.done ? 'more ' : ''}in the plan` : ''].filter(Boolean).join(', ');
-    return h('div', { class: 'gl', style: { '--c': c } }, h('span', { class: 'n' }, g.name), h('span', { class: 'm' }, words || 'nothing yet'), bar([{ v: w.done, cls: 'd' }, { v: w.acc, cls: 'a' }, { v: w.sugg, cls: 's' }], w.target));
+    const planned = w.acc + w.sugg, words = [w.done ? `${fmtDur(w.done)} done` : '', planned ? `${fmtDur(planned)} ${w.done ? 'more ' : ''}in the plan` : '', w.past ? `${fmtDur(w.past)} planned earlier` : ''].filter(Boolean).join(', ');
+    return h('div', { class: 'gl', style: { '--c': c } }, h('span', { class: 'n' }, g.name), h('span', { class: 'm' }, words || 'nothing yet'), bar([{ v: w.done, cls: 'd' }, { v: w.acc + w.past, cls: 'a' }, { v: w.sugg, cls: 's' }], w.target));
   });
   for (let i = 0; i < 7; i++) { const d = SH.dayOf(m, keyOf(addDays(ws, i))); if (d.kind === 'work') { shifts++; if (d.start != null) work += d.end - d.start; } }
   return card({ class: 'week' }, title('This week', shifts ? chip(`${shifts} shift${shifts === 1 ? '' : 's'}${work ? `, ${Math.round(work / 60)} h` : ''}`, 'soft') : null, hint('About this week', 'Full colour is done, lighter is planned. German counts what you really did in Yuzu and MyLibrary. The whole bar is the hours you wish for in a week, which you set under Goals. It is a wish, not a limit and not a duty.')),

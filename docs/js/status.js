@@ -50,13 +50,15 @@ const READERS = {
     const e = X(st), out = [], t = e.today || {}, tm = e.tomorrow || {};
     const say = (d, w) => d.kind === 'work' ? `${w}: ${str(shiftTitle(d), 40)}${d.start ? ` ${d.start}–${d.end}` : ''}` : d.kind === 'leave' ? `${w}: ${str(d.label || 'leave', 30)}` : d.kind === 'off' ? `${w}: off` : '';
     if (fresh(st, now)) { const a = say(t, 'Today'), b = say(tm, 'Tomorrow'); if (a) out.push(a); if (b) out.push(b); }
-    if (num(e.weekHours) != null) out.push(`${e.weekHours} hours of shifts this week`);
+    const wh = num(e.weekTotalHours) ?? num(e.weekHours); if (wh != null) out.push(`${wh} hours of shifts this week`);   // overtime included
     return { lines: out, score: t.kind === 'work' ? 70 : 35 };
   },
   clementine(st, now) {   // Sudachi (people)
     const e = X(st), out = []; let score = 25;
-    const bd = arr(e.birthdays, 6).filter((b) => b && b.name && (+b.inDays === 0 || +b.inDays === 1));
-    if (bd.length) { out.push(`Birthday ${+bd[0].inDays === 0 ? 'today' : 'tomorrow'}: ${names(bd.map((b) => str(b.name, 30)))}`); score = 80; }
+    // counted from the date itself: "in 1 day" was true on the day Sudachi wrote it, not today. Today's and tomorrow's each get a line
+    const bd = arr(e.birthdays, 8).filter((b) => b && b.name).map((b) => ({ ...b, n: isKey(b.date) ? daysBetween(now, fromKey(b.date)) : +b.inDays }));
+    for (const [n, w] of [[0, 'today'], [1, 'tomorrow']]) { const on = bd.filter((b) => b.n === n), other = (b) => b.label && !/birthday/i.test(b.label); if (!on.length) continue;
+      const b1 = on.filter((b) => !other(b)); if (b1.length) out.push(`Birthday ${w}: ${names(b1.map((b) => str(b.name, 30)))}`); for (const b of on.filter(other)) out.push(`${str(b.label, 30)} ${w}: ${str(b.name, 30)}`); score = 80; }
     if (fresh(st, now)) { const ft = arr(e.freeTonight, 8).filter((f) => f && f.name); if (ft.length) { out.push(`Free tonight: ${names(ft.map((f) => str(f.name, 20)))}`); score = Math.max(score, 45); } }
     if (fresh(st, now) && e.hello?.name) { out.push(`Say hi to ${str(e.hello.name, 24)}${e.hello.why ? `: ${str(e.hello.why, 60)}` : ''}`); score = Math.max(score, 42); }
     return { lines: out, score };

@@ -20,6 +20,7 @@ import * as NT from './notify.js';
 import { momentSheet } from './ui-day.js';
 import { startUpdates } from './updates.js';
 import { startLogoPlay } from './logoplay.js';
+import { keepTyping, holdTyping, giveBack } from './typing.js';
 import { VERSION } from './version.js';
 
 const TABS = [['today', 'Today'], ['plan', 'Plan'], ['mind', 'Mind'], ['apps', 'Apps'], ['settings', 'Settings']];
@@ -76,7 +77,7 @@ export function render() {
     const scroll = scrollY, act = document.activeElement, focusId = act?.id;
     const keep = mindCtx.refocus || (act?.matches?.('#app .cap-in, #app .nc-in, #app .nt-search, #app .tk-filter') ? ['.cap-in', '.nc-in', '.nt-search', '.tk-filter'].find((c) => act.matches(c)) : null), caret = act?.selectionStart ?? null;
     mindCtx.refocus = null;
-    const app = document.getElementById('app');
+    const app = document.getElementById('app'), typing = holdTyping(app);
     const nameOf = (d) => d.querySelector('summary')?.textContent || '', openOnes = new Set([...app.querySelectorAll('details[open]')].map(nameOf));   // a sync that ends must not fold what you just opened
     let main; try { main = body(); } catch (e) { console.error(e); main = h('div', { class: 'view' }, h('h1', {}, 'Something went wrong here'), h('p', {}, 'This page could not be shown. Everything you saved is safe, and the other tabs still work.'), h('button', { class: 'btn primary', type: 'button', onClick: () => location.reload() }, 'Open Citrus again')); }
     app.replaceChildren(...[topbar(), banner(), h('main', { id: 'main', class: wide() ? 'is-wide' : '' }, main), tabs(), boxFab()].filter(Boolean));
@@ -84,7 +85,7 @@ export function render() {
     document.documentElement.dataset.tab = view.tab;
     scrollTo(0, scroll); if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
     if (keep) { const i = app.querySelector(keep); if (i) { i.focus({ preventScroll: true }); try { const p = caret ?? i.value.length; i.setSelectionRange(p, p); } catch {} } }
-    orbit(rt.syncing && getUi().motion);
+    typing(); giveBack(app); orbit(rt.syncing && getUi().motion);
   } finally { painting = false; }
 }
 export function go(tab) { if (['week', 'germany', 'aims', 'year'].includes(tab)) { planPart(tab); tab = 'plan'; } if (!TABS.some(([id]) => id === tab)) return; view.tab = tab; try { localStorage.setItem('citrus.tab', tab); } catch {} render(); scrollTo(0, 0); }
@@ -152,6 +153,7 @@ export function boot() {
   document.addEventListener('citrus:render', () => render());
   document.addEventListener('citrus:sync', () => { if (G.isSignedIn()) syncAll({ manual: true }).catch(() => {}); });
   document.addEventListener('citrus:go', (e) => go(e.detail));
+  keepTyping('citrus', toast);
   startLogoPlay({ home: () => go('today'), atHome: () => view.tab === 'today', still: () => !getUi().motion });
   addEventListener('online', () => G.isSignedIn() && syncAll({}).catch(() => {}));
   tick();

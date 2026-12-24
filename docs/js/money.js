@@ -2,6 +2,7 @@
 // Nothing is guessed: an app that shares no amount adds none. Pure.
 import { keyOf, addDays, isKey } from './util.js';
 import { upcoming } from './dates.js';
+import { weekStart } from './planner.js';
 
 const n = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0);
 /** Dates and bills ahead: [{ date, title, app, url?, sar?, id? }], soonest first. A bill the app also lists as a date appears once. */
@@ -17,7 +18,8 @@ export function ahead(statuses, typed = [], now = new Date(), days = 400) {
 export function spent(statuses, typed = [], now = new Date()) {
   const ym = keyOf(now).slice(0, 7), out = [], st = (id) => { const s = statuses?.[id], on = String(s?.updatedAt || ''); return on.slice(0, 7) === ym ? s : null; }, metric = (id, key) => n(st(id)?.metrics?.find((m) => m.key === key)?.value);
   const car = n(st('autolime')?.extra?.money?.month) || metric('autolime', 'sar-month'); if (car) out.push({ app: 'autolime', label: 'The car', sar: car, when: 'this month' });
-  const food = n(st('zest')?.extra?.spend?.week) || metric('zest', 'spend-week'); if (food) out.push({ app: 'zest', label: 'Food', sar: food, when: 'this week' });
+  const wk = keyOf(weekStart(now)), z = Date.parse(statuses?.zest?.updatedAt || ''), thisWeek = Number.isFinite(z) && keyOf(new Date(z)) >= wk;   // Zest's week, only while it is this one
+  const food = !thisWeek ? 0 : n(st('zest')?.extra?.spend?.week) || metric('zest', 'spend-week'); if (food) out.push({ app: 'zest', label: 'Food', sar: food, when: 'this week' });
   const mine = typed.filter((t) => t.kind === 'spent' && String(t.date).startsWith(ym) && n(t.sar)), sum = mine.reduce((a, t) => a + n(t.sar), 0); if (sum) out.push({ app: 'citrus', label: 'Typed here', sar: sum, when: 'this month', items: mine.sort((a, b) => b.date.localeCompare(a.date)) });
   return out;
 }

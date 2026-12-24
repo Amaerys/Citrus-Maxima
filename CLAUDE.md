@@ -78,3 +78,5 @@ Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` 
 - **Lost goals or plan:** `citrus-state.json` in Drive (right-click > Manage versions), then Settings > One backup of all your apps.
 - **Lost journal or notes:** `mind-state.json` in Drive, then `citrus.mind.state.v1.bak` on the device, then the backup.
 - **A backup lacks an app:** the card in Settings names it and says why: usually that app has never synced on this Google account.
+
+`docs/js/typing.js` is the same file in seven apps, tested here for all of them (`test/typing.mjs`). `test/two.cjs`: two devices, two windows, edits during a sync. `test/faults.mjs`: the faults of 24/12/2026.

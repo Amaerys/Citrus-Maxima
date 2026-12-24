@@ -114,12 +114,13 @@ export function firstFree({ s, model, events = {}, date, minutes, now = new Date
   const at = place(freeIntervals(taken), minutes, [[1080, 1320], [600, 1080]], 'free');
   return at ? at[0] : null;
 }
-/** This week for one goal: done, accepted and suggested minutes, against the target. */
+/** This week for one goal: done (ticked), accepted, suggested, and planned time that has gone by without a tick (`past`), against the target. */
 export function goalWeek(s, g, suggestions = [], now = new Date()) {
   const w = keyOf(weekStart(now)), e = keyOf(addDays(weekStart(now), 7)), today = keyOf(now);
   const mine = live(s, 'blocks').filter((b) => b.goalId === g.id && b.date >= w && b.date < e && b.status !== 'skipped');
-  const done = mine.filter((b) => b.status === 'done' || b.date < today).reduce((t, b) => t + (b.end - b.start), 0);
+  const done = mine.filter((b) => b.status === 'done').reduce((t, b) => t + (b.end - b.start), 0);
   const acc = mine.filter((b) => b.status === 'accepted' && b.date >= today).reduce((t, b) => t + (b.end - b.start), 0);
+  const past = mine.filter((b) => b.status === 'accepted' && b.date < today).reduce((t, b) => t + (b.end - b.start), 0);
   const sugg = suggestions.filter((b) => b.goalId === g.id && b.date >= w && b.date < e).reduce((t, b) => t + b.minutes, 0);
-  return { target: Math.round(+g.hoursPerWeek * 60), done, acc, sugg };
+  return { target: Math.round(+g.hoursPerWeek * 60), done, acc, sugg, past };
 }

@@ -101,22 +101,24 @@ export function writingStats(s, now = new Date()) {
   let week = 0; for (let i = 0; i < 7; i++) if (days.has(keyOf(addDays(ws, i)))) week++;
   const ym = tk.slice(0, 7); const month = [...days].filter(d => d.startsWith(ym) && d <= tk).length;
   // the run: consecutive days written, where a single quiet day in between is forgiven (a night shift, a long day)
-  let d = startOfDay(now), run = 0, gaps = 0;
+  let d = startOfDay(now), run = 0, gaps = 0, quiet = 0, skipped = 0;
   if (!days.has(tk)) d = addDays(d, -1);
   for (let i = 0; i < 800; i++) {
-    if (days.has(keyOf(d))) { run++; gaps = 0; }
+    if (days.has(keyOf(d))) { run++; gaps = 0; skipped += quiet; quiet = 0; }
     else if (++gaps > 1 || !days.has(keyOf(addDays(d, -1)))) break;
+    else quiet++;
     d = addDays(d, -1);
   }
   const sorted = [...days].sort(); let best = 0, cur = 0, prev = null;
   for (const k of sorted) { const gap = prev ? Math.round((fromKey(k) - fromKey(prev)) / 86400000) : 1; cur = gap <= 2 ? cur + 1 : 1; best = Math.max(best, cur); prev = k; }
-  return { today: days.has(tk), week, month, run, best: Math.max(best, run), total: rec(s.journal).length, days: days.size };
+  return { today: days.has(tk), week, month, run, skipped, best: Math.max(best, run), total: rec(s.journal).length, days: days.size };
 }
 /** One kind line for the header: never scolds. */
 export function streakLine(st) {
   if (!st.total) return 'Your first entry starts here.';
-  if (st.today) return st.run > 1 ? `${st.run} days in a row · written today` : 'Written today';
-  if (st.run > 1) return `${st.run} days in a row · today is still open`;
+  const row = `${st.run} days ${st.skipped ? 'written, never two quiet ones between' : 'in a row'}`;
+  if (st.today) return st.run > 1 ? `${row} · written today` : 'Written today';
+  if (st.run > 1) return `${row} · today is still open`;
   return st.week ? `${st.week} day${st.week > 1 ? 's' : ''} written this week` : 'Whenever you are ready.';
 }
 

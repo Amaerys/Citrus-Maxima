@@ -52,7 +52,7 @@ function detail(id) {
 }
 /** One app, one row: what it says today and a button to open it. A press shows the rest under it. */
 function appRow(a, pick) {
-  const st = rt.statuses[a.id], m = SS.meta(a.id, st), on = ui.sel === a.id, wait = (st?.pending?.length || 0) + (st?.inbox?.length || 0), first = st && !SS.isStale(st) ? SS.lines(st).lines[0] : '', say = st ? first || sayOf(a.id, st) || a.blurb : a.blurb;
+  const st = rt.statuses[a.id], m = SS.meta(a.id, st), on = ui.sel === a.id, wait = (st?.pending?.length || 0) + (st?.inbox?.length || 0), first = st && !SS.isStale(st) ? SS.lines(st).lines[0] : '', say = st ? first || (SS.isStale(st) && a.id !== 'mandarin' ? '' : sayOf(a.id, st)) || a.blurb : a.blurb;
   return h('div', { class: `apr ${on ? 'on' : ''} ${st ? '' : 'quiet'}`, id: `ap-${a.id}`, style: { '--c': m.color } },
     h('div', { class: 'ap-row' }, h('button', { type: 'button', class: 'an-row', 'aria-expanded': String(on), onClick: () => pick(on ? '' : a.id) }, appLogo(m, 34), h('span', { class: 'grow' }, h('b', {}, m.name, wait ? h('span', { class: 'ap-n', 'aria-label': `${wait} waiting` }, String(wait)) : null), on ? null : h('span', { class: 'an-t ap-say' }, say))), btn('Open', () => openApp(a.id), on ? 'primary' : 'ghost')),
     on ? detail(a.id) : null);

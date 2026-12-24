@@ -3,6 +3,7 @@
 // h() and toasts (with Undo) from mind/util.js; their sheets open here as `.sheet-bg` and close with Esc, ✕, B on a pad.
 import { h, toast, keyOf, uid, fmtDate } from './mind/util.js';
 import * as MS from './mind/store.js';
+import { giveBack } from './typing.js';
 import * as M from './mind/mind.js';
 import * as J from './mind/journal.js';
 import * as N from './mind/notes.js';
@@ -45,7 +46,7 @@ export function sheet(content) {
     if (!f.length) return; const i = f.indexOf(document.activeElement);
     if ((e.shiftKey && i <= 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
   });
-  bg.append(box); document.body.append(bg); openers.set(bg, opener);
+  bg.append(box); document.body.append(bg); openers.set(bg, opener); giveBack(box);
   const close = () => { bg.remove(); const o = openers.get(bg); if (o?.isConnected && !topSheet()) o.focus({ preventScroll: true }); };
   queueMicrotask(() => { if (!bg.isConnected || box.contains(document.activeElement)) return; const f = box.querySelector('input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=date]):not([data-nofocus]), textarea:not([data-nofocus])'); (f && !matchMedia('(hover: none)').matches ? f : box).focus({ preventScroll: true }); });
   return { close, box };

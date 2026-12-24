@@ -36,9 +36,9 @@ export async function syncMind(G, folder, files) {
     MS.merged(); files[f.id] = f.modifiedTime;
   } else if (!f && !M.isEmpty(MS.get())) setDirty(true);
   if (dirty) {
-    const r = await G.putJson(folder, MIND_FILE, strip(MS.get()), { file: f || null });
-    if (r?.id) files[r.id] = r.modifiedTime;
-    setDirty(false);
+    dirty = false;   // an edit made while the file is on its way sets it again, and goes up with the next sync
+    try { const r = await G.putJson(folder, MIND_FILE, strip(MS.get()), { file: f || null }); if (r?.id) files[r.id] = r.modifiedTime; } catch (e) { dirty = true; throw e; }
+    if (!dirty) setDirty(false);
   }
 }
 

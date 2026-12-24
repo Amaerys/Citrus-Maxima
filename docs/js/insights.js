@@ -2,8 +2,9 @@
 // moves with your shifts (after a night / night / day / off). Pure.
 import { keyOf, addDays } from './util.js';
 import { byId, isRemoved } from './registry.js';
+import { weekStart } from './planner.js';
 
-const LOWER_BETTER = /overdue|due|expiring|open|late/i;
+const LOWER_BETTER = /overdue|due|expiring|open|late|^week-hours$|^spend-week$/i;   // hours against a cap and money against a budget are limits, not targets: over them is never "done"
 /** The day a status was written: a number without a date belongs to that day, not to the day Citrus read it. */
 const wrote = (st, today) => { const t = Date.parse(st.updatedAt || ''); if (!Number.isFinite(t)) return today; const k = keyOf(new Date(t)); return k < today ? k : today; };
 const QUIET = /^clementine:friends-overdue$/;   // Sudachi no longer counts anyone as overdue
@@ -25,11 +26,12 @@ export function record(s, statuses, now = new Date()) {
 const nameOf = (app) => byId(app)?.name || app;
 /** Latest value of every live series grouped by app, each against its goal. Series quiet for over 8 days are left out. */
 export function week(s, now = new Date()) {
-  const cut = keyOf(addDays(now, -8)), byApp = {};
+  const cut = keyOf(addDays(now, -8)), sunday = keyOf(weekStart(now)), byApp = {};
   for (const [series, cells] of Object.entries(s?.metricLog || {})) {
     const i = series.indexOf(':'); if (i < 1 || QUIET.test(series)) continue; const app = series.slice(0, i); if (isRemoved(app)) continue;
     const d = Object.keys(cells || {}).sort().pop(); if (!d || d < cut) continue;
     const c = cells[d]; if (!c || !Number.isFinite(+c.v)) continue;
+    if (d < sunday && /week/i.test(`${series} ${c.label || ''}`)) continue;   // last week's total is not this week's
     const key = series.slice(i + 1), goal = Number.isFinite(+c.goal) ? +c.goal : null, v = +c.v, lower = LOWER_BETTER.test(key) || (goal === 0 && LOWER_BETTER.test(c.label || ''));
     const hasGoal = goal != null && (goal > 0 || lower);
     const ok = !hasGoal ? null : lower ? v <= goal : v >= goal;

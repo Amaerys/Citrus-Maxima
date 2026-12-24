@@ -23,8 +23,19 @@ export const dayOf = (model, k) => model?.days?.[k] || { date: k, kind: 'unknown
 /** The rota isn't loaded that far: not a day off, simply not known yet. */
 export const beyond = (model, k) => !!model?.knownTo && k > model.knownTo && !model.days?.[k];
 export const isNight = (d) => d?.kind === 'work' && (d.overnight || d.type === 'N' || /^N/.test(d.code || ''));
+/** From the first start to the last end of a working day, overtime beside the shift included (minutes; the end may pass 1440). */
+export function hoursOf(d) {
+  if (d?.kind !== 'work' || d.start == null) return null; const o = d.overtime && typeof d.overtime === 'object' && d.overtime.start != null && d.overtime.end != null ? d.overtime : null;
+  const oe = o ? (o.end <= o.start ? o.end + 1440 : o.end) : 0; return { start: o ? Math.min(d.start, o.start) : d.start, end: o ? Math.max(d.end, oe) : d.end };
+}
+/** Of a day with overtime beside the shift: the part that is running at minute m or comes next (the last one when both are over). */
+export function partAt(d, m) {
+  if (d?.kind !== 'work' || d.start == null) return null; const o = d.overtime && typeof d.overtime === 'object' && d.overtime.start != null && d.overtime.end != null ? d.overtime : null;
+  const parts = [{ start: d.start, end: d.end, title: shiftTitle(d) }, ...(o ? [{ start: o.start, end: o.end <= o.start ? o.end + 1440 : o.end, title: `Overtime${o.site || o.label ? ` · ${(o.site || o.label).replace(/^Overtime · /, '')}` : ''}`, overtime: true }] : [])].sort((a, b) => a.start - b.start);
+  return parts.find((p) => m < p.end) || parts[parts.length - 1];
+}
 /** The previous day's night still running into this date (minutes after midnight it ends), or 0. */
-export function tailEnd(model, k) { const p = dayOf(model, keyOf(addDays(fromKey(k), -1))); return p.kind === 'work' && p.overnight && p.end > 1440 ? p.end - 1440 : 0; }
+export function tailEnd(model, k) { const p = dayOf(model, keyOf(addDays(fromKey(k), -1))); const h = hoursOf(p); return h && h.end > 1440 ? h.end - 1440 : 0; }
 /** postnight | night | day | off | leave | unknown — for insights ("mood after a night") and the planner. */
 export function kindOf(model, k) {
   const d = dayOf(model, k);
@@ -40,19 +51,20 @@ export function busy(model, k, set) {
   out.push({ kind: 'sleep', start: 0, end: Math.min(1440, wake) });
   if (tail) out.push({ kind: 'shift', start: 0, end: Math.min(1440, tail + buf), label: 'end of last night' });
   let sleep = set.sleep ?? 1380;
-  if (d.kind === 'work' && d.start != null) {
-    out.push({ kind: 'shift', start: d.start - buf, end: Math.min(1440, d.end + buf), label: shiftTitle(d) });
-    if (isNight(d)) out.push({ kind: 'rest', start: Math.max(0, d.start - 240), end: d.start - buf, label: 'rest before the night' });
-    else if (d.end + buf > sleep - 60) sleep = Math.min(1440, d.end + buf + 90);   // home late: wind down, then sleep
+  const w = hoursOf(d);
+  if (w) {
+    out.push({ kind: 'shift', start: w.start - buf, end: Math.min(1440, w.end + buf), label: shiftTitle(d) });
+    if (isNight(d)) out.push({ kind: 'rest', start: Math.max(0, w.start - 240), end: w.start - buf, label: 'rest before the night' });
+    else if (w.end + buf > sleep - 60) sleep = Math.min(1440, w.end + buf + 90);   // home late: wind down, then sleep
   }
   if (sleep < 1440) out.push({ kind: 'sleep', start: sleep, end: 1440 });
   return out.filter((b) => b.end > b.start).map((b) => ({ ...b, start: Math.max(0, b.start), end: Math.min(1440, b.end) }));
 }
 /** The shift that matters now: last night's still running, today's until it ends, else tomorrow's. */
 export function focus(model, now = new Date()) {
-  const k = keyOf(now), m = now.getHours() * 60 + now.getMinutes(), tail = tailEnd(model, k), today = dayOf(model, k), tm = dayOf(model, keyOf(addDays(now, 1)));
+  const k = keyOf(now), m = now.getHours() * 60 + now.getMinutes(), w = hoursOf(dayOf(model, k)), tail = tailEnd(model, k), today = dayOf(model, k), tm = dayOf(model, keyOf(addDays(now, 1)));
   if (tail && m < tail) return { when: 'tail', day: dayOf(model, keyOf(addDays(now, -1))), endsAt: tail };
-  if (today.kind === 'work' && today.start != null && m < today.end) return { when: m < today.start ? 'later' : 'now', day: today };
+  if (w && m < w.end) return { when: m < w.start ? 'later' : 'now', day: today, endsAt: w.end };
   if (today.kind === 'leave') return { when: 'leave', day: today };
   return { when: 'tomorrow', day: tm, today };
 }

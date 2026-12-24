@@ -17,7 +17,7 @@ for (const ev of ['pointerdown', 'keydown']) globalThis.addEventListener?.(ev, (
 /** opened: a link or a shared text opened the app, so nothing restarts by itself. */
 export async function startUpdates({ opened = false } = {}) {
   if (opened) touched = true;
-  const sw = navigator.serviceWorker; if (!sw) return; const had = !!sw.controller; let last = Date.now();
+  const sw = navigator.serviceWorker; if (!sw?.addEventListener) return; const had = !!sw.controller; let last = Date.now();
   // the new release may also be let in by the page that was just left (it says so while it goes away): then this one is the old one, and follows
   sw.addEventListener('controllerchange', () => { if (!had) return; if (going || (!touched && !busy())) return location.reload(); told = true; toast('A new version of Citrus is ready', '', { label: 'Refresh', run: () => location.reload() }); });
   try { reg = await sw.register('sw.js'); } catch { return; } if (!reg) return;
