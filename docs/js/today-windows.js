@@ -21,7 +21,7 @@ import { appLogo } from './logo.js';
 import { ico, art, withArt } from './icons.js';
 import { card, title, btn, sheet, openApp } from './ui.js';
 import { boxBar, trayCard } from './ui-box.js';
-import { hero, appsCard, datesCard, inboxCard, acrossCard, reviewsCard, germanyCard } from './ui-today.js';
+import { hero, appsCard, datesCard, inboxCard, acrossCard, germanyCard } from './ui-today.js';
 import { dayCard, dayList, tomorrowLines } from './ui-day.js';
 import { roadCard, roadNow, germanyView, moneyCard, moneySheet, patternsCard, typedSheet } from './ui-road.js';
 import { daysWindow, goalsWindow } from './ui-plan.js';
@@ -130,7 +130,6 @@ export function todayWindows(rerender) {
     { id: 'week', name: 'This week', about: 'Good news from your apps, on a day off', group: num, sizes: ['m', 'w'], full: () => acrossCard({ compact: true }) },
     { id: 'numbers', name: 'This week in numbers', about: 'What every app counted this week', group: num, sizes: ['m', 'w'], full: () => acrossCard() },
     { id: 'patterns', name: 'Patterns', about: 'What goes with good days, once there is enough', group: num, sizes: ['m', 'w'], full: (now) => patternsCard(now) },
-    { id: 'reviews', name: 'Weekly reviews', about: 'The reviews you asked Claude for', group: num, sizes: ['m', 'w'], full: () => reviewsCard({ compact: true }) },
 
     ...familyApps().map(appWindow),
     { id: 'mindtab', name: 'The whole of Mind', about: 'Journal, notes, tasks and habits in one window', group: 'Whole pages', sizes: ['m', 'w'], hide: (wide) => !wide, full: () => MIND.renderMind({ compact: true }) },

@@ -1,5 +1,5 @@
 // Today: the day dial with what is next, then one card per app ranked by what matters now (the top few open, the rest folded),
-// things sent to you, today's suggestions to accept, Across your apps and the weekly reviews in short.
+// things sent to you, today's suggestions to accept, and Across your apps in short.
 import { h, keyOf, addDays, hm, fmtDur, DAY_NAMES, MONTHS, toast, relDay } from './util.js';
 import { rt, update, model, suggestions } from './sync.js';
 import * as ST from './store.js';
@@ -7,7 +7,6 @@ import * as SS from './status.js';
 import * as SH from './shifts.js';
 import * as PL from './places.js';
 import * as IN from './insights.js';
-import * as RV from './reviews.js';
 import * as INB from './inbox.js';
 import { familyApps } from './registry.js';
 import { dial } from './dial.js';
@@ -116,17 +115,6 @@ export function acrossCard({ compact = false } = {}) {
     ...wk.map((g) => h('div', { class: 'ac-app' }, h('div', { class: 'tiny dim' }, g.name), h('div', { class: 'chips' }, ...g.rows.map((r) => chip(`${r.label} ${num(r)}`, r.ok ? 'ok' : ''))))),
     fx.length ? h('div', { class: 'ac-fx' }, h('div', { class: 'tiny dim' }, 'With your shifts (last 60 days)'), ...fx.map((e) => h('div', { class: 'small' }, IN.effectLine(e)))) : h('div', { class: 'tiny dim' }, 'Shift patterns appear once your apps have a few weeks of history.'));
 }
-export function reviewsCard({ compact = false } = {}) {
-  const list = RV.current(rt.reviews); if (!list.length) return null;
-  const needs = list.flatMap((r) => r.needsYou);
-  if (compact) return card({}, title('Weekly reviews'), ...list.slice(0, 3).map((r) => h('div', { class: 'small' }, `${SS.meta(r.app).name}${r.score ? ` ${r.score.value}/100` : ''}: ${r.headline}`)), needs.length ? h('div', { class: 'tiny warn' }, `Needs you: ${needs.length} decision${needs.length === 1 ? '' : 's'}`) : null);
-  return card({ class: 'reviews' }, title('Weekly reviews'),
-    ...list.map((r) => { const m = SS.meta(r.app, rt.statuses[r.app]); return h('div', { class: 'rv' },
-      h('div', { class: 'row' }, appLogo(m, 22), h('b', { class: 'grow' }, `${m.name} · ${r.kind} of ${r.week.start.slice(8)}/${r.week.start.slice(5, 7)}`), r.score ? chip(`${r.score.value}/100`, '', { title: r.score.why }) : null, btn('Open', () => openApp(r.app), 'sm ghost')),
-      h('div', { class: 'small' }, r.headline), r.focus.length ? h('div', { class: 'tiny dim' }, `Next week: ${r.focus.join(' · ')}`) : null,
-      ...r.needsYou.map((t) => h('div', { class: 'tiny warn' }, `Needs you: ${t}`)), r.shipped.length ? h('div', { class: 'tiny dim' }, `Fixed: ${r.shipped.map((x) => `${x.version} ${x.what}`).join(' · ')}`) : null); }),
-    h('div', { class: 'tiny dim' }, 'Reviews you asked Claude for. Suggestions are taken inside the app.'));
-}
 /** One card that fails never takes the screen with it: it is left out, and the fault is written down for the next look. */
 export const safe = (make, name) => { try { return make(); } catch (e) { console.error(name, e); return null; } };
 /** Today: the day, the box, then your cards. Until you order them yourself, what matters now comes first and the rest is under More. */
@@ -138,14 +126,13 @@ export function renderToday(now = new Date(), { top = 6 } = {}) {
   add('plan', 'Your day', () => dayCard(now), 96); add('road', 'The road to Germany', () => roadCard(now), 63); add('apps', 'From your apps', () => appsCard(now), 62);
   add('week', 'This week', () => acrossCard({ compact: true }), 20);
   for (const m of safe(() => MIND.todayCards(now), 'Mind') || []) add(m.id, m.name, () => m.el, m.score);   // today's page, habits due, tasks, how the day felt, on this day, pinned notes
-  add('reviews', 'Weekly reviews', () => reviewsCard({ compact: true }), RV.current(rt.reviews).some((r) => r.needsYou.length) ? 61 : 18);
   list.sort((a, b) => b.score - a.score); seenOrder = list.filter((x) => !x.pin).map((x) => x.id);
   const top1 = safe(() => hero(now), 'Today'), bar = boxBar(); if (top1) top1.dataset.win = 'now'; bar.dataset.win = 'box';
   return [top1, bar, ...arrange('today', list, { top, hold: false }), quietLine(now),
     !Object.keys(rt.statuses).length ? card({ class: 'empty' }, h('p', {}, 'Your apps appear here once you sign in to Google with the button at the top.')) : null];
 }
 /** The cards of this page as windows, in the order they stand now (hidden ones left out), for the first arranging. */
-const CARDS = ['plan', 'road', 'apps', 'inbox', 'dates', 'habits', 'tasks', 'rate', 'page', 'onthisday', 'pinned', 'week', 'reviews'];
+const CARDS = ['plan', 'road', 'apps', 'inbox', 'dates', 'habits', 'tasks', 'rate', 'page', 'onthisday', 'pinned', 'week'];
 let seenOrder = [];
 export const pageOrder = () => keptOrder('today', [...seenOrder, ...CARDS.filter((id) => !seenOrder.includes(id))]);
 export const tomorrowKey = (now) => keyOf(addDays(now, 1));

@@ -139,11 +139,6 @@ export async function putJson(folderId, name, obj, { file = undefined, props = {
   const url = file ? `${UPLOAD}/files/${file.id}?uploadType=multipart&fields=${FIELDS}` : `${UPLOAD}/files?uploadType=multipart&fields=${FIELDS}`;
   return gfetch(url, { method: file ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body: payload });
 }
-/** Weekly Claude reviews anywhere in Drive (<app>-review-<week>[-n].json), newest first. Read only. */
-export async function listReviews() {
-  return (await list("name contains '-review-' and trashed=false", { orderBy: 'modifiedTime desc', pageSize: 60 }))
-    .filter((f) => /^[a-z][a-z0-9-]{1,20}-review-\d{4}-\d{2}-\d{2}(-\d{1,2})?\.json$/.test(f.name) && !(+f.size > 250000));
-}
 
 // ── Calendar ──
 export async function calendars() { return (await gfetch(`${CAL}/users/me/calendarList?minAccessRole=reader&maxResults=100`))?.items || []; }

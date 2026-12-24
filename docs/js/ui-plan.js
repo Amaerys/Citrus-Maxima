@@ -10,7 +10,7 @@ import { germanWeek } from './insights.js';
 import { aimProgress } from './planjson.js';
 import { familyApps } from './registry.js';
 import { card, title, btn, chip, bar, sheet, field, input, select, seg } from './ui.js';
-import { colorOf, acrossCard, reviewsCard } from './ui-today.js';
+import { colorOf, acrossCard } from './ui-today.js';
 import { dayList, line, lineSheet, modeSeg, keep, toCalendar } from './ui-day.js';
 import { hint } from './hint.js';
 import { folds } from './cards.js';
@@ -75,7 +75,7 @@ function wideWeek(p, now) {
   const keys = Object.keys(p.days).slice(0, 7), picked = keys.includes(ui.open) ? ui.open : keys[0], l = dayList(picked, now, { days: { [picked]: p.days[picked] } }), d = fromKey(picked);
   return h('div', { class: 'pw' }, weekGrid(keys, p, now, picked),
     h('div', { class: 'pw-s' }, card({ class: 'day' }, title(picked === keyOf(now) ? 'Today' : `${DAY_NAMES[d.getDay()]} ${dm(picked)}`), ...l.rows.map((r) => line(r, picked, now)), modeSeg(picked, l.fr), h('div', { class: 'row acts' }, btn('Add something', () => addSheet(picked), 'sm ghost'))), weekCard(p.list, now)),
-    h('div', { class: 'pw-s' }, moneyCard(now), ...folds('plan', [{ id: 'across', name: 'This week in numbers', el: acrossCard() }, { id: 'reviews', name: 'Weekly reviews', el: reviewsCard() }])));
+    h('div', { class: 'pw-s' }, moneyCard(now), ...folds('plan', [{ id: 'across', name: 'This week in numbers', el: acrossCard() }])));
 }
 /** For the windows of Today: the hours you wish for, and the next seven days (a list, or side by side when the window has the whole width). */
 export const goalsWindow = (now) => weekCard(suggestions(7, now).list, now);
@@ -156,5 +156,5 @@ export function renderPlan(now = new Date(), { compact = false, wide = false } =
   if (ui.seg === 'year') return [segBar, ...folds('plan', [{ id: 'grid', name: 'Your year', el: yearCard(now) }, { id: 'patterns', name: 'Patterns', el: patternsCard(now) }]), ...yearView(now)];
   const days = Math.max(ui.days || 7, Math.min(10, ST.setting(rt.s, 'planDays') || 7)), p = suggestions(days, now), keys = Object.keys(p.days);
   if (wide && !compact) return [segBar, wideWeek(p, now)];
-  return [segBar, weekCard(p.list, now), card({ class: 'pdays' }, ...keys.map((k) => dayRow(k, p.days[k], now)), days < 10 ? btn('Three more days', () => { ui.days = 10; redraw(); }, 'sm ghost') : null), h('button', { type: 'button', class: 'menu-row md-open', onClick: () => moneySheet(now) }, ico('money'), h('span', { class: 'grow' }, 'Money and dates'), ico('right', 18)), ...(compact ? [] : folds('plan', [{ id: 'across', name: 'This week in numbers', el: acrossCard(), shut: true }, { id: 'reviews', name: 'Weekly reviews', el: reviewsCard(), shut: true }]))];
+  return [segBar, weekCard(p.list, now), card({ class: 'pdays' }, ...keys.map((k) => dayRow(k, p.days[k], now)), days < 10 ? btn('Three more days', () => { ui.days = 10; redraw(); }, 'sm ghost') : null), h('button', { type: 'button', class: 'menu-row md-open', onClick: () => moneySheet(now) }, ico('money'), h('span', { class: 'grow' }, 'Money and dates'), ico('right', 18)), ...(compact ? [] : folds('plan', [{ id: 'across', name: 'This week in numbers', el: acrossCard(), shut: true }]))];
 }

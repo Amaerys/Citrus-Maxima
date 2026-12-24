@@ -84,3 +84,5 @@ Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` 
 `docs/js/typing.js` is the same file in seven apps, tested here for all of them (`test/typing.mjs`). `test/two.cjs`: two devices, two windows, edits during a sync. `test/faults.mjs`: the faults of 24/12/2026. `test/sign.mjs`: the sync sign (`syncsign.js`, seven apps). `test/inbox.mjs`: the picks line of four apps.
 
 **Today as windows (3.10):** until something is changed Citrus draws its own page (`renderToday`, or the three columns from 1400 px); its cards carry `data-win`. An arranged page is a setting: `winPhoneWork`, `winPhoneOff`, `winWideWork`, `winWideOff` (wide from 1000 px), `{ v: 1, items: [{ id, size, set }] }` or `{ v: 1, base: true }` after a reset. Window ids are saved there: never rename one. A new window: one entry in `today-windows.js`, null when it has nothing to say. Broom's chores stay out of Citrus's windows (owner).
+
+3.12: the weekly Claude reviews are gone from Citrus (the user, 24/12/2026). The review files on Drive are untouched; a page of windows that still holds `reviews` just leaves it out.

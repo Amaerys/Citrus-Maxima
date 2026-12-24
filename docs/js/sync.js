@@ -6,7 +6,6 @@ import * as ST from './store.js';
 import * as SH from './shifts.js';
 import * as SS from './status.js';
 import * as IN from './insights.js';
-import * as RV from './reviews.js';
 import * as CAL from './calendar.js';
 import * as DT from './dates.js';
 import * as PJ from './planjson.js';
@@ -31,7 +30,7 @@ export const rt = {
   statuses: ST.cacheGet('statuses', {}),            // app id → cleaned status
   shiftsRaw: ST.cacheGet('shifts', null),
   events: ST.cacheGet('events', {}),                // date → [{start,end,title}]
-  eventsAt: 0, reviews: ST.cacheGet('reviews', {}), reviewsAt: 0,
+  eventsAt: 0,
   feeds: ST.cacheGet('feeds', {}),                  // app id → { file, at, entries }: notes of your other apps, read only (mind/feed.js)
   files: ST.cacheGet('files', {}),                  // file id → modifiedTime last read
   syncing: false, lastSync: ST.cacheGet('lastSync', 0), problems: [], organisedAt: ST.cacheGet('organisedAt', 0), organiseReport: ST.cacheGet('organiseReport', null),
@@ -161,7 +160,6 @@ export async function syncAll({ manual = false, light = false } = {}) {
           for (const c of ST.setting(rt.s, 'calendars') || ['primary']) evs.push(...await G.events(c, from, addDays(from, days)).catch((e) => { if (e.auth) throw e; return []; }));
           setCache('events', CAL.busyByDay(evs, from, days)); rt.eventsAt = Date.now();
         });
-        if (manual || Date.now() - rt.reviewsAt > 3 * 3600000) await step('reviews', async () => { setCache('reviews', await RV.refresh(G, rt.reviews)); rt.reviewsAt = Date.now(); });
         await step('search', readIndex);
         const rec = IN.record(rt.s, rt.statuses); if (rec !== rt.s) { rt.s = rec; ST.save(rt.s); mark('dirty', true); }
       }
