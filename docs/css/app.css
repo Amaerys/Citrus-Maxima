@@ -362,3 +362,17 @@ button[data-lp][data-lp][data-lp]::after { content: ""; position: absolute; inse
 button[data-lp="logo"][data-lp][data-lp]::after { left: -12px; right: -4px; }
 button[data-lp][data-lp][data-lp][data-lp]:focus-visible { outline: 2px solid var(--lp-ring, currentColor); outline-offset: 4px; border-radius: 6px; }
 html[data-lp-on] [data-lp="logo"] svg { opacity: 0 !important; }
+
+/* Plan on a wide screen (1400 px and more; ui-plan.js wideWeek): seven days with their hours, the chosen day, money and dates */
+.view:has(> .pw) { max-width: none; } .view:has(> .pw) > .seg { max-width: 560px; }
+.pw { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; } .pw-s { min-width: 0; } .pw-s + .pw-s { grid-column: 2; } .pw > .wg { grid-row: 1 / span 2; margin: 0; } .pw-s > .card:first-child { margin-top: 0; }
+@media (min-width: 2000px) { .pw { grid-template-columns: minmax(0, 1fr) 400px 400px; } .pw-s + .pw-s { grid-column: 3; } .pw > .wg { grid-row: 1; } }
+.wg { display: grid; grid-template-columns: 38px repeat(var(--n), minmax(0, 1fr)); padding: 10px 14px 14px 8px; }
+.wg-h { min-width: 0; min-height: 58px; padding: 8px 8px 10px; border: 0; border-radius: 12px 12px 0 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .wg-h.on { background: var(--card2); } .wg-h:hover { background: color-mix(in srgb, var(--card2) 60%, transparent); }
+.wg-d { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; } .wg-d span { color: var(--dim); font-size: .8em; } .wg-s { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: var(--muted); font-size: .84em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wg-hours, .wg-col { position: relative; height: clamp(calc(var(--h) * 44px), calc(100vh - 320px), calc(var(--h) * 66px)); } .wg-hours span { position: absolute; right: 8px; transform: translateY(-50%); color: var(--dim); font-size: .74em; } .wg-hours span:first-child { transform: none; }
+.wg-col { border-left: 1px solid var(--line); overflow: hidden; background-image: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(100% / var(--h))); } .wg-col.on { background-color: color-mix(in srgb, var(--card2) 45%, transparent); }
+.wg-sleep { position: absolute; left: 0; right: 0; background: var(--night-soft); opacity: .55; pointer-events: none; }
+.wg-b { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 1px; overflow: hidden; padding: 5px 8px; border: 1px solid var(--bg2); border-left: 4px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 26%, var(--card)); color: var(--text); font: inherit; font-size: .84em; line-height: 1.25; text-align: left; cursor: pointer; }
+.wg-b b { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } .wg-b span { flex: none; color: var(--muted); font-size: .92em; } .wg-b.short { padding: 1px 6px; justify-content: center; font-size: .76em; } .wg-b.short b { white-space: nowrap; font-weight: 600; } .wg-b.sug { border-left-style: dashed; } .wg-b.done { opacity: .6; } .wg-b.frame:not(.k-shift) { background: color-mix(in srgb, var(--dim) 12%, var(--card)); } .wg-b.mid { padding: 3px 8px; } .wg-b.mid b { white-space: nowrap; }
+.wg-b:hover, .wg-b:focus-visible { z-index: 2; filter: brightness(1.08); } .wg-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--text); z-index: 3; pointer-events: none; }

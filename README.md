@@ -25,6 +25,9 @@ Version 2 (rota parser, team, career and their tests) is in the history, at comm
 
 Linked to Cloudflare on 23/12/2026. To check a release, open the latest commit on GitHub and look for the "Workers Builds" check.
 
+## 3.9.0 (24/12/2026)
+Plan on a wide screen (1400 px and more): seven days side by side with their hours, the chosen day beside them, then money and dates. Phones keep their layout. Colours of goals, lines and app cards that never arrived (`h()` could not set `--c`) now do.
+
 ## 3.8.2 (24/12/2026)
 The sync sign is green only when everything is on Drive. A ring means not sent yet, red means the last try failed.
 

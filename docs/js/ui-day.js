@@ -32,7 +32,7 @@ function mark(r, k) {
   return ico(r.kind === 'event' ? 'date' : r.kind, 22);
 }
 /** What one line can do: the same list behind a press and a hold. */
-function lineSheet(r, k) {
+export function lineSheet(r, k) {
   const b = r.b, kept = r.of === 'kept', acts = []; let close = () => {}; const go = (label, icon, fn, cls = '') => h('button', { type: 'button', class: `menu-row ${cls}`, onClick: () => { close(); fn(); } }, ico(icon), h('span', {}, label));
   if (b?.app && b.app !== 'mind') acts.push(go(`Open ${SS.meta(b.app, rt.statuses[b.app]).name}`, 'right', () => start(b)));
   if (b && k <= keyOf(new Date()) && b.status !== 'done') acts.push(go('I did it', 'check', () => { if (kept) update((s) => ST.put(s, 'blocks', { ...b, status: 'done' })); else keep(b, { status: 'done' }); }));

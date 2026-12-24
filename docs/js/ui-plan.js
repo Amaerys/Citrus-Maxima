@@ -11,10 +11,10 @@ import { aimProgress } from './planjson.js';
 import { familyApps } from './registry.js';
 import { card, title, btn, chip, bar, sheet, field, input, select, seg } from './ui.js';
 import { colorOf, acrossCard, reviewsCard } from './ui-today.js';
-import { dayList, line, modeSeg, keep, toCalendar } from './ui-day.js';
+import { dayList, line, lineSheet, modeSeg, keep, toCalendar } from './ui-day.js';
 import { hint } from './hint.js';
 import { folds } from './cards.js';
-import { germanyView, patternsCard, moneySheet } from './ui-road.js';
+import { germanyView, patternsCard, moneySheet, moneyCard } from './ui-road.js';
 import { ico } from './icons.js';
 import * as PL from './places.js';
 import { linksByAim } from './ui-mind.js';
@@ -52,6 +52,30 @@ function dayRow(k, day, now) {
     h('button', { type: 'button', class: 'pd-row', 'aria-expanded': String(on), onClick: () => { ui.open = on ? '' : k; redraw(); } }, h('span', { class: 'pd-d' }, h('b', {}, today ? 'Today' : DAY_SHORT[date.getDay()]), h('span', { class: 'tiny dim' }, dm(k))),
       h('span', { class: 'grow' }, h('span', { class: 'pd-w' }, d.kind === 'work' ? PL.placeIcon(d, 18) : null, what), h('span', { class: 'pd-t' }, on ? '' : things.slice(0, 3).map((r) => r.title).join(' · ')), ribbon(k, l)), ico(on ? 'up' : 'down', 18)),
     on ? h('div', { class: 'pd-more' }, ...l.rows.map((r) => line(r, k, now)), modeSeg(k, l.fr), h('div', { class: 'row acts' }, btn('Add something', () => addSheet(k), 'sm ghost'))) : null);
+}
+// ── a wide screen: the week as seven columns with their hours, the chosen day beside it, then money and dates
+/** Side by side when they overlap: each block gets a lane, and the number of lanes its group needs. */
+export function lanes(list) {
+  const out = []; let group = [], end = -1; const close = () => { const n = Math.max(1, ...group.map((x) => x.lane + 1)); for (const x of group) out.push({ ...x, n }); group = []; };
+  for (const r of [...list].sort((a, b) => a.start - b.start || b.end - a.end)) { const e = Math.max(r.end, r.start + 24); if (r.start >= end) { close(); end = -1; } const used = new Set(group.filter((x) => x.e > r.start).map((x) => x.lane)); let lane = 0; while (used.has(lane)) lane++; group.push({ r, e, lane }); end = Math.max(end, e); }
+  close(); return out;
+}
+function weekGrid(keys, p, now, picked) {
+  const all = keys.map((k) => ({ k, l: dayList(k, now, { days: { [k]: p.days[k] } }), d: SH.dayOf(model(), k) })), shown = (l) => l.rows.filter((r) => r.of !== 'free' && r.kind !== 'sleep' && r.start < 1440);
+  const from = Math.max(0, Math.min(8 * 60, ...all.flatMap(({ l }) => shown(l).map((r) => r.start))) - 30), h0 = Math.floor(from / 60), span = 24 - h0, pos = (m) => `${((m / 60 - h0) / span) * 100}%`, today = keyOf(now), mins = now.getHours() * 60 + now.getMinutes();
+  const col = ({ k, l, d }) => h('div', { class: `wg-col ${k === picked ? 'on' : ''} ${k === today ? 'today' : ''}` },
+    l.fr.wake > h0 * 60 ? h('i', { class: 'wg-sleep', style: { top: 0, height: pos(l.fr.wake) } }) : null, l.fr.bed && l.fr.bed.start > l.fr.wake && l.fr.bed.start < 1440 ? h('i', { class: 'wg-sleep', style: { top: pos(l.fr.bed.start), bottom: 0 } }) : null,
+    ...lanes(shown(l)).map(({ r, lane, n }) => { const end = Math.min(1440, r.end), len = end - r.start, c = r.b ? colorOf(r.b) : r.kind === 'shift' ? (SH.isNight(d) ? 'var(--night)' : 'var(--seg1)') : r.kind === 'event' ? 'var(--seg5)' : 'var(--dim)';
+      return h('button', { type: 'button', class: `wg-b k-${r.kind} ${r.of} ${len < 40 ? 'short' : len <= 75 ? 'mid' : ''} ${r.b?.status === 'done' ? 'done' : ''}`, style: { '--c': c, top: pos(r.start), height: `${(Math.max(len, 22) / 60 / span) * 100}%`, left: `${(lane / n) * 100}%`, width: `${100 / n}%` }, title: `${hm(r.start)} to ${hm(end)}, ${r.title}`, onClick: () => { ui.open = k; lineSheet(r, k); } }, h('b', {}, r.title), len < 40 ? null : h('span', {}, `${hm(r.start)} to ${hm(end)}`)); }),
+    k === today && mins > h0 * 60 ? h('b', { class: 'wg-now', style: { top: pos(mins) }, 'aria-hidden': 'true' }) : null);
+  const top = ({ k, d }) => { const dt = fromKey(k); return h('button', { type: 'button', class: `wg-h ${k === picked ? 'on' : ''}`, 'aria-pressed': String(k === picked), onClick: () => { ui.open = k; redraw(); } }, h('span', { class: 'wg-d' }, h('b', {}, k === today ? 'Today' : DAY_SHORT[dt.getDay()]), h('span', {}, dm(k))), h('span', { class: 'wg-s' }, d.kind === 'work' ? PL.placeIcon(d, 18) : null, d.kind === 'work' ? SH.shiftTitle(d) : d.kind === 'leave' ? d.label || 'Leave' : d.kind === 'off' ? 'Off' : 'Not known yet')); };
+  return card({ class: 'wg', style: { '--n': keys.length, '--h': span } }, h('span', { class: 'wg-corner' }), ...all.map(top), h('div', { class: 'wg-hours', 'aria-hidden': 'true' }, ...Array.from({ length: span }, (_, i) => h('span', { style: { top: pos((h0 + i) * 60) } }, String(h0 + i).padStart(2, '0')))), ...all.map(col));
+}
+function wideWeek(p, now) {
+  const keys = Object.keys(p.days).slice(0, 7), picked = keys.includes(ui.open) ? ui.open : keys[0], l = dayList(picked, now, { days: { [picked]: p.days[picked] } }), d = fromKey(picked);
+  return h('div', { class: 'pw' }, weekGrid(keys, p, now, picked),
+    h('div', { class: 'pw-s' }, card({ class: 'day' }, title(picked === keyOf(now) ? 'Today' : `${DAY_NAMES[d.getDay()]} ${dm(picked)}`), ...l.rows.map((r) => line(r, picked, now)), modeSeg(picked, l.fr), h('div', { class: 'row acts' }, btn('Add something', () => addSheet(picked), 'sm ghost'))), weekCard(p.list, now)),
+    h('div', { class: 'pw-s' }, moneyCard(now), ...folds('plan', [{ id: 'across', name: 'This week in numbers', el: acrossCard() }, { id: 'reviews', name: 'Weekly reviews', el: reviewsCard() }])));
 }
 function addSheet(k) {
   const goals = ST.live(rt.s, 'goals');
@@ -119,11 +143,12 @@ function yearView(now) {
     ...list.map((r) => h('label', { class: `res ${r.done ? 'done' : ''}` }, h('input', { type: 'checkbox', checked: r.done ? true : null, onChange: (e) => update((s) => ST.put(s, 'resolutions', { ...r, done: e.target.checked })) }), h('span', { class: 'grow' }, r.title), h('button', { class: 'btn ghost icon sm', type: 'button', 'aria-label': `Delete ${r.title}`, onClick: () => update((s) => ST.remove(s, 'resolutions', r.id)) }, ico('close', 16)))),
     h('div', { class: 'row' }, t, btn('Add', add, 'sm')))];
 }
-export function renderPlan(now = new Date(), { compact = false } = {}) {
+export function renderPlan(now = new Date(), { compact = false, wide = false } = {}) {
   const segBar = seg([['week', 'Week'], ['germany', 'Germany'], ['aims', 'Aims'], ['year', 'Year']], ui.seg, (v) => { planPart(v); document.dispatchEvent(new Event('citrus:render')); }, 'Plan sections');
   if (ui.seg === 'germany') return [segBar, ...folds('plan', germanyView(now))];
   if (ui.seg === 'aims') return [segBar, ...aimsView()];
   if (ui.seg === 'year') return [segBar, ...folds('plan', [{ id: 'grid', name: 'Your year', el: yearCard(now) }, { id: 'patterns', name: 'Patterns', el: patternsCard(now) }]), ...yearView(now)];
   const days = Math.max(ui.days || 7, Math.min(10, ST.setting(rt.s, 'planDays') || 7)), p = suggestions(days, now), keys = Object.keys(p.days);
+  if (wide && !compact) return [segBar, wideWeek(p, now)];
   return [segBar, weekCard(p.list, now), card({ class: 'pdays' }, ...keys.map((k) => dayRow(k, p.days[k], now)), days < 10 ? btn('Three more days', () => { ui.days = 10; redraw(); }, 'sm ghost') : null), h('button', { type: 'button', class: 'menu-row md-open', onClick: () => moneySheet(now) }, ico('money'), h('span', { class: 'grow' }, 'Money and dates'), ico('right', 18)), ...(compact ? [] : folds('plan', [{ id: 'across', name: 'This week in numbers', el: acrossCard(), shut: true }, { id: 'reviews', name: 'Weekly reviews', el: reviewsCard(), shut: true }]))];
 }

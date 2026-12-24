@@ -80,16 +80,18 @@ function mdRow(d, now, close) {
   return h('button', { type: 'button', class: 'dt', onClick: () => { if (own) typedSheet(d.id); else { close?.(); openApp(d.app, d.url); } } }, own ? h('span', { class: 'bx-ic' }, ico(d.sar ? 'money' : 'date', 16)) : appLogo(m, 20), h('span', { class: 'grow' }, d.title, d.sar ? h('span', { class: 'dim' }, ` · ${MN.sar(d.sar)}`) : null), h('span', { class: 'dt-w' }, inDays(d.date, now), h('span', { class: 'tiny dim' }, d.date.slice(0, 4) === String(now.getFullYear()) ? dm(d.date) : dmy(d.date))));
 }
 export const nearDates = (now, days = 14) => MN.ahead(rt.statuses, typed(), now, days).filter((d) => d.app === 'citrus' || d.sar);
-export function moneySheet(now = new Date()) {
-  const body = h('div', { class: 'md' }); let close = () => {};
-  const paint = () => {
+/** What is coming and what went out, as rows. In a sheet on a phone, a column of Plan on a wide screen. */
+function moneyRows(now, close, shut = null) {
     const l = MN.ahead(rt.statuses, typed(), now, 400), near = keyOf(addDays(now, 31)), soon = l.filter((d) => d.date <= near), later = l.filter((d) => d.date > near), sp = MN.spent(rt.statuses, typed(), now), sum = soon.reduce((t, d) => t + (d.sar || 0), 0);
-    body.replaceChildren(...[h('h3', {}, 'The next month'), ...soon.map((d) => mdRow(d, now, close)), soon.length ? null : h('p', { class: 'small dim' }, 'Nothing in the next month.'), sum ? h('p', { class: 'small dim' }, `${MN.sar(sum)} of bills in it.`) : null,
+    return [h('h3', {}, 'The next month'), ...soon.map((d) => mdRow(d, now, close)), soon.length ? null : h('p', { class: 'small dim' }, 'Nothing in the next month.'), sum ? h('p', { class: 'small dim' }, `${MN.sar(sum)} of bills in it.`) : null,
       later.length ? h('details', {}, h('summary', {}, `Later · ${later.length}`), ...later.slice(0, 40).map((d) => mdRow(d, now, close))) : null,
       h('h3', {}, 'What went out'), ...sp.map((x) => h('div', { class: 'md-s' }, h('span', { class: 'grow' }, x.label, h('span', { class: 'tiny dim' }, ` ${x.when}`)), h('b', {}, MN.sar(x.sar)))), sp.length ? null : h('p', { class: 'small dim' }, 'Nothing yet. Type “coffee 18” or “paid internet 287” in the box.'),
       ...(sp.find((x) => x.items)?.items || []).slice(0, 8).map((t) => h('button', { type: 'button', class: 'md-i', onClick: () => typedSheet(t.id) }, h('span', { class: 'grow' }, t.title), h('span', {}, MN.sar(t.sar)), h('span', { class: 'tiny dim' }, dm(t.date)))),
-      h('div', { class: 'row wrap acts' }, btn('Add a date or money', () => { close(); openBox(); }, 'primary'), btn('Close', () => close(), 'ghost'))].filter(Boolean));
-  };
+      h('div', { class: 'row wrap acts' }, btn('Add a date or money', () => { close(); openBox(); }, shut ? 'primary' : 'sm'), shut ? btn('Close', () => close(), 'ghost') : null)].filter(Boolean);
+}
+export const moneyCard = (now = new Date()) => card({ class: 'md' }, title('Money and dates'), ...moneyRows(now, () => {}));
+export function moneySheet(now = new Date()) {
+  const body = h('div', { class: 'md' }); let close = () => {}; const paint = () => body.replaceChildren(...moneyRows(now, () => close(), true));
   paint(); close = sheet('Money and dates', body); again = () => { if (body.isConnected) paint(); };
 }
 let again = () => {};
