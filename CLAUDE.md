@@ -12,7 +12,7 @@ The hub of the owner's family of apps: Today (a 24-hour dial round the shift, an
 - `store.js`: Citrus's own state, merge, defaults. `planner.js`: suggestions. `shifts.js`: Opus's file made into days. `status.js`: reading and cleaning what each app publishes. `inbox.js`: things sent to act on. `insights.js`: numbers per day and week. `year.js`: the year page.
 - `calendar.js`, `dates.js`, `notify.js`: the "Citrus" calendar, the apps' deadlines on it, notifications.
 - `organise.js`: keeps the apps' Drive folders in order. `registry.js`: every app with its id, name, address and folder. `backup.js`: the one backup. `planjson.js`: what the other apps read from Citrus.
-- `ui-box.js` (the one box and its search), `parse.js` (understanding a line), `outbox.js` (the way to the other apps), `find.js` (the search list), `more.js` (the second synced file), `dayplan.js` and `ui-day.js` (the day around the shift, the two short sheets), `updates.js` (a new release takes over whole), `seventies.js` (the drawn art, never edited here), `cards.js` (fold, order, hide), `hold.js`, `hint.js` (the "?"), `icons.js` (every small drawing), `places.js`.
+- `ui-box.js` (the one box and its search), `parse.js` (understanding a line), `outbox.js` (the way to the other apps), `find.js` (the search list), `more.js` (the second synced file), `dayplan.js` and `ui-day.js` (the day around the shift, the two short sheets), `updates.js` (a new release takes over whole), `seventies.js` (the drawn art, never edited here), `windows.js` (a page made of windows; shared with Opus, knows no app), `today-windows.js` (what each window of Today says), `cards.js` (fold, order, hide), `hold.js`, `hint.js` (the "?"), `icons.js` (every small drawing), `places.js`.
 - `mind/`: Mind's own store (`store.js`), rules (`mind.js`, `journal.js`, `notes.js`) and screens (`*-ui.js`). `mind-sync.js` ties it to Drive. `mind/roster.js` reads shifts for Mind, `mind/feed.js` the notes of the other apps, `mind/people.js` small facts about people.
 
 ## 3. Run, test, release
@@ -26,6 +26,7 @@ TZ=Asia/Riyadh node test/e2e.cjs        # the whole app against an imitated Goog
 TZ=Asia/Riyadh node test/box.mjs        # what a typed line means, the hand-over, the search
 TZ=Asia/Riyadh node test/box-ui.cjs     # box, search and cards in a browser; needs Playwright
 TZ=Asia/Riyadh node test/day.mjs        # the day around the shift
+TZ=Asia/Riyadh node test/windows.cjs    # Today as windows: move, size, edit, add, undo, reset, every window at four moments; needs Playwright
 TZ=Asia/Riyadh node test/road.mjs       # Germany, patterns, money and dates
 node test/update.cjs                    # a release while files are mixed: never empty, nothing lost; needs Playwright
 node test/places.mjs                    # names of places, the question of the day, good news only
@@ -80,3 +81,5 @@ Go back: Cloudflare > Worker `citrus` > Deployments > Rollback, or `git revert` 
 - **A backup lacks an app:** the card in Settings names it and says why: usually that app has never synced on this Google account.
 
 `docs/js/typing.js` is the same file in seven apps, tested here for all of them (`test/typing.mjs`). `test/two.cjs`: two devices, two windows, edits during a sync. `test/faults.mjs`: the faults of 24/12/2026. `test/sign.mjs`: the sync sign (`syncsign.js`, seven apps). `test/inbox.mjs`: the picks line of four apps.
+
+**Today as windows (3.10):** until something is changed Citrus draws its own page (`renderToday`, or the three columns from 1400 px); its cards carry `data-win`. An arranged page is a setting: `winPhoneWork`, `winPhoneOff`, `winWideWork`, `winWideOff` (wide from 1000 px), `{ v: 1, items: [{ id, size, set }] }` or `{ v: 1, base: true }` after a reset. Window ids are saved there: never rename one. A new window: one entry in `today-windows.js`, null when it has nothing to say. Broom's chores stay out of Citrus's windows (owner).

@@ -5,12 +5,15 @@ import { h, toast, keyOf } from './util.js';
 import * as G from './google.js';
 import * as ST from './store.js';
 import * as SS from './status.js';
-import { rt, subscribe, syncAll, model, notify as rerenderAll } from './sync.js';
-import { renderToday } from './ui-today.js';
+import { rt, subscribe, syncAll, model, update, notify as rerenderAll } from './sync.js';
+import { renderToday, pageOrder, quietLine } from './ui-today.js';
+import { createBoard } from './windows.js';
+import { todayWindows, always } from './today-windows.js';
+import * as SH from './shifts.js';
 import { renderPlan, planPart } from './ui-plan.js';
 import { renderApps } from './ui-apps.js';
 import { renderSettings, applyUi, getUi } from './ui-settings.js';
-import { closeTopSheet } from './ui.js';
+import { closeTopSheet, sheet } from './ui.js';
 import * as MIND from './ui-mind.js';
 import { openBox, boxFab, boxOpen } from './ui-box.js';
 import { ctx as mindCtx } from './mind/bits.js';
@@ -65,20 +68,35 @@ function banner() {
   return h('div', { class: 'banner', role: G.problem ? 'alert' : null }, h('span', { class: 'grow' }, G.problem ? G.problem : G.wasSignedIn() ? 'Signed out of Google. One tap and it syncs again.' : 'Sign in with Google to bring in your apps, shifts and plan.'),
     h('button', { class: 'btn sm primary', type: 'button', onClick: reconnect }, 'Sign in'));
 }
+// ── Today as windows you arrange (3.10): windows.js is the page, today-windows.js what each window says. A page is kept as a setting, so it
+// follows you to your other devices; phone and wide screen, shift day and day off each have their own.
+/** The windows' sheets in Citrus's own sheet: its title stands in the head, so the one inside is hidden (css .wn-box). */
+function winSheet(kids) {
+  let open = true; const box = h('div', { class: 'wn-box' }, ...kids), close = sheet('This page', box, { onClose: () => { open = false; } }), el = box.closest('.sheet');
+  const name = () => { const t = box.querySelector('h2')?.textContent; if (t) { el.querySelector('.sheet-h h2').textContent = t; el.setAttribute('aria-label', t); } }; name(); queueMicrotask(name);
+  return { close: () => { if (open) close(); }, box: el };
+}
+const WB = createBoard({
+  defs: () => todayWindows(() => render()), kinds: [['work', 'Shift day'], ['off', 'Day off']], kindNow: () => (SH.dayOf(model(), keyOf(new Date())).kind === 'work' ? 'work' : 'off'),
+  load: (k) => ST.setting(rt.s, k), save: (k, v) => update((s) => ST.withSetting(s, k, v), { quiet: true }), always,
+  base: () => { const l = ['now', 'box', ...pageOrder()]; if (wide()) l.splice(3, 0, 'goals', 'days', view.ck === 'mind' ? 'mindtab' : 'appstab'); return l.map((id) => ({ id, size: 'm' })); },
+  wideFrom: 1000, sheet: winSheet, toast: (msg, kind = '', o = {}) => toast(msg, kind, o.action || null), render: () => render(),
+});
 function body() {
   const now = new Date(), rr = () => render();
+  if (view.tab === 'today') { const page = WB.page(now); if (page) return h('div', { class: `view view-today has-wins`, 'data-tab': 'today' }, wide() ? null : h('h1', {}, 'Today'), page, WB.editing() ? null : quietLine(now)); }
   if (view.tab === 'today' && wide()) return h('div', { class: 'cockpit' },
-    h('div', { class: 'ck-col', 'data-tab': 'today' }, ...renderToday(now, { top: 6 })),
+    WB.natural(h('div', { class: 'ck-col', 'data-tab': 'today' }, ...renderToday(now, { top: 6 }))),
     h('div', { class: 'ck-col', 'data-tab': 'plan' }, h('h2', { class: 'ck-h' }, 'Plan'), ...renderPlan(now, { compact: true })),
     h('div', { class: 'ck-col', 'data-tab': view.ck }, h('div', { class: 'row ck-switch' }, ...[['mind', 'Mind'], ['apps', 'Apps']].map(([id, l]) => h('button', { type: 'button', class: `ck-h ck-tab ${view.ck === id ? 'on' : ''}`, 'aria-pressed': String(view.ck === id), onClick: () => { view.ck = id; try { localStorage.setItem('citrus.ck3', id); } catch {} render(); } }, l))),
       ...(view.ck === 'mind' ? [MIND.renderMind({ compact: true })] : renderApps(rr))));
   const title = { today: 'Today', plan: 'Plan', mind: 'Mind', apps: 'Apps', settings: 'Settings' }[view.tab];
   const parts = view.tab === 'today' ? renderToday(now) : view.tab === 'plan' ? renderPlan(now, { wide: wide() }) : view.tab === 'mind' ? [MIND.renderMind()] : view.tab === 'apps' ? renderApps(rr) : renderSettings(rr);
-  return h('div', { class: `view view-${view.tab}`, 'data-tab': view.tab }, h('h1', {}, title), ...parts);
+  const el = h('div', { class: `view view-${view.tab}`, 'data-tab': view.tab }, h('h1', {}, title), ...parts); return view.tab === 'today' ? WB.natural(el) : el;
 }
 let painting = false;
 export function render() {
-  if (painting) return; painting = true;
+  if (painting || WB.busy()) return; painting = true;   // a window in your hand: the page waits until you let go
   try {
     const scroll = scrollY, act = document.activeElement, focusId = act?.id;
     const keep = mindCtx.refocus || (act?.matches?.('#app .cap-in, #app .nc-in, #app .nt-search, #app .tk-filter') ? ['.cap-in', '.nc-in', '.nt-search', '.tk-filter'].find((c) => act.matches(c)) : null), caret = act?.selectionStart ?? null;
@@ -88,13 +106,13 @@ export function render() {
     let main; try { main = body(); } catch (e) { console.error(e); main = h('div', { class: 'view' }, h('h1', {}, 'Something went wrong here'), h('p', {}, 'This page could not be shown. Everything you saved is safe, and the other tabs still work.'), h('button', { class: 'btn primary', type: 'button', onClick: () => location.reload() }, 'Open Citrus again')); }
     app.replaceChildren(...[topbar(), banner(), h('main', { id: 'main', class: wide() ? 'is-wide' : '' }, main), tabs(), boxFab()].filter(Boolean));
     if (openOnes.size) for (const d of app.querySelectorAll('details:not([open])')) if (openOnes.has(nameOf(d)) && nameOf(d)) d.open = true;
-    document.documentElement.dataset.tab = view.tab;
+    document.documentElement.dataset.tab = view.tab; WB.after(app);
     scrollTo(0, scroll); if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
     if (keep) { const i = app.querySelector(keep); if (i) { i.focus({ preventScroll: true }); try { const p = caret ?? i.value.length; i.setSelectionRange(p, p); } catch {} } }
     typing(); giveBack(app); orbit(rt.syncing && getUi().motion);
   } finally { painting = false; }
 }
-export function go(tab) { if (['week', 'germany', 'aims', 'year'].includes(tab)) { planPart(tab); tab = 'plan'; } if (!TABS.some(([id]) => id === tab)) return; view.tab = tab; try { localStorage.setItem('citrus.tab', tab); } catch {} render(); scrollTo(0, 0); }
+export function go(tab) { if (['week', 'germany', 'aims', 'year'].includes(tab)) { planPart(tab); tab = 'plan'; } if (!TABS.some(([id]) => id === tab)) return; if (tab !== 'today' || view.tab !== 'today') { WB.stop(); WB.open(); } view.tab = tab; try { localStorage.setItem('citrus.tab', tab); } catch {} render(); scrollTo(0, 0); }
 async function manualSync() { if (!G.isSignedIn()) { reconnect(); return; } const r = await syncAll({ manual: true }).catch((e) => ({ error: e })); if (r?.error) toast(r.error.message); else if (r?.skipped) toast('Already syncing'); else toast(r?.problems?.length ? `Synced · ${r.problems.length} problem(s), see Settings` : 'Up to date'); }
 
 // deep links: ?do=plan|apps|today|settings, ?from=<app> ("Back from Opus"), #plan etc.
@@ -148,14 +166,14 @@ export function boot() {
   MIND.initMind({ render, go });
   incoming();
   subscribe(render); let had = G.isSignedIn(); G.onAuth(() => { render(); const has = G.isSignedIn(); if (has && !had && !rt.syncing) setTimeout(() => syncAll({}).catch(() => {}), 50); had = has; });
-  let lastW = wide(); addEventListener('resize', () => { if (wide() !== lastW) { lastW = wide(); render(); } });
-  render();
+  const step = () => `${wide()}${innerWidth >= 1000}${innerWidth >= 2200}`; let lastW = step(); addEventListener('resize', () => { if (step() !== lastW) { lastW = step(); render(); } });
+  WB.open(); render();
   const first = () => syncAll({ manual: true }).then(() => G.learnHint()).catch((e) => toast(e.message));
   back.catch(() => false).then((ok) => { if (ok) toast('Signed in to Google'); if (G.isSignedIn()) first(); else if (!G.problem) G.renewQuietly().then((ok) => { if (ok) first(); }); });   // no tap while this browser is signed in to Google
   G.stayFresh(() => syncAll({}).catch(() => {}));
   setInterval(() => { if (G.isSignedIn() && document.visibilityState === 'visible') syncAll({}).catch(() => {}); }, 5 * 60000);
   setInterval(() => { tick(); const busy = document.querySelector('.scrim, .sheet-bg, body > .search') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); if ((view.tab === 'today' || view.tab === 'mind') && document.visibilityState === 'visible' && !busy) render(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); if (G.isSignedIn() && Date.now() - rt.lastSync > 60000) syncAll({}).catch(() => {}); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (!WB.editing()) WB.open(); render(); if (G.isSignedIn() && Date.now() - rt.lastSync > 60000) syncAll({}).catch(() => {}); } });
   document.addEventListener('citrus:render', () => render());
   document.addEventListener('citrus:sync', () => { if (G.isSignedIn()) syncAll({ manual: true }).catch(() => {}); });
   document.addEventListener('citrus:go', (e) => go(e.detail));
@@ -164,6 +182,6 @@ export function boot() {
   addEventListener('online', () => G.isSignedIn() && syncAll({}).catch(() => {}));
   tick();
   if (wantSW) startUpdates({ opened });   // never restarts by itself when a link or a shared text opened Citrus: it would be lost
-  window.__citrus = { rt, render, go, version: VERSION, keyOf, ST, rerenderAll, MIND, openBox, boxOpen };
+  window.__citrus = { rt, render, go, version: VERSION, keyOf, ST, rerenderAll, MIND, openBox, boxOpen, WB };
 }
 boot();

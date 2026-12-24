@@ -16,7 +16,7 @@ import { appLogo } from './logo.js';
 import { card, title, btn, chip, sheet, openApp } from './ui.js';
 import { ico, withArt } from './icons.js';
 import { onHold, onSwipe } from './hold.js';
-import { arrange, arrangeBtn } from './cards.js';
+import { arrange, keptOrder } from './cards.js';
 import { boxBar, trayCard } from './ui-box.js';
 import * as MIND from './ui-mind.js';
 import * as DT from './dates.js';
@@ -33,7 +33,7 @@ export function colorOf(b) {
 }
 export const setOf = (s) => ({ wake: ST.setting(s, 'wake'), sleep: ST.setting(s, 'sleep'), postNightWake: ST.setting(s, 'postNightWake'), buffer: ST.setting(s, 'buffer') });
 
-function hero(now) {
+export function hero(now) {
   const m = model(), k = keyOf(now), f = SH.focus(m, now), nm = now.getHours() * 60 + now.getMinutes();
   const blocks = ST.live(rt.s, 'blocks').filter((b) => b.date === k && b.status !== 'skipped');
   const sug = suggestions(7, now).days[k]?.blocks || [];
@@ -55,7 +55,7 @@ function hero(now) {
 }
 /** One card, one line per app: press a line for the rest and its shortcuts. Opus is the card above, so it only comes in when it wants something. */
 let openRow = '';
-function appsCard(now) {
+export function appsCard(now) {
   const list = familyApps().map((a) => ({ a, st: rt.statuses[a.id] })).filter((x) => x.st).map((x) => ({ ...x, info: SS.lines(x.st, now), date: datesNear(x.a.id, now) })).filter((x) => (x.a.id === 'mandarin' ? !SS.isStale(x.st, now) && x.st.pending?.length : x.info.lines.length || x.date)).sort((x, y) => y.info.score - x.info.score);
   if (!list.length) return null; const show = list.slice(0, 5);
   return card({ class: 'apps-now' }, title('From your apps', btn('All apps', () => document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'apps' })), 'sm ghost')), ...show.map(({ a, st, info, date }) => {
@@ -83,7 +83,7 @@ export function inboxCard(limit = 4) {
     items.length > limit ? btn(`${items.length - limit} more`, () => document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'apps' })), 'sm ghost') : null);
 }
 /** The goals changed: Step 1 out, Germany in. One tap, with Undo. */
-function germanyCard() {
+export function germanyCard() {
   if (!DE.offer(rt.s)) return null; const c = DE.change(rt.s), h0 = c.german?.hoursPerWeek || 0;
   const row = (a, b, cls) => h('div', { class: `chg ${cls}` }, h('span', { class: 'chg-a' }, a), h('span', { class: 'chg-b' }, b));
   return card({ class: 'germany' }, title('Your goal is Germany now'), h('p', { class: 'small' }, 'Citrus still plans Step 1 every week. Change it to this?'),
@@ -92,7 +92,7 @@ function germanyCard() {
 }
 const dateRow = (d, now) => { const m = SS.meta(d.app, rt.statuses[d.app]); return h('button', { type: 'button', class: 'dt', onClick: () => (d.app === 'citrus' ? typedSheet(d.id) : openApp(d.app, d.url)) }, d.app === 'citrus' ? ico(d.sar ? 'money' : 'date', 20) : appLogo(m, 20), h('span', { class: 'grow' }, d.title, d.sar ? h('span', { class: 'dim' }, ` · ${sar(d.sar)}`) : null), h('span', { class: 'dt-w' }, inDays(d.date, now), h('span', { class: 'tiny dim' }, `${d.date.slice(8)}/${d.date.slice(5, 7)}${d.date.slice(0, 4) === String(now.getFullYear()) ? '' : `/${d.date.slice(0, 4)}`}`))); };
 /** The dates your apps keep: asked once whether they may ring from your calendar, then only the near ones. */
-function datesCard(now) {
+export function datesCard(now) {
   const on = ST.setting(rt.s, 'pushDates'), all = DT.upcoming(rt.statuses, now); if (!all.length && !nearDates(now).length) return null;
   const near = all.filter((d) => d.date <= keyOf(addDays(now, Math.max(14, Math.min(60, d.lead)))));
   if (on === null && all.length) return card({ class: 'dates' }, title(`${all.length} date${all.length === 1 ? '' : 's'} to remember`), h('p', { class: 'small' }, 'Put them in your phone’s calendar? They ring in time even if you never open an app.'), ...all.slice(0, 4).map((d) => dateRow(d, now)), all.length > 4 ? h('div', { class: 'tiny dim' }, `and ${all.length - 4} more`) : null,
@@ -101,7 +101,7 @@ function datesCard(now) {
   return l.length ? card({ class: 'dates' }, title('Coming up', btn('All', () => moneySheet(now), 'sm ghost')), ...l.slice(0, 5).map((d) => dateRow(d, now))) : null;
 }
 /** Apps not opened for a while: said once, in one quiet line, instead of showing old numbers as if they were today's. */
-function quietLine(now) {
+export function quietLine(now) {
   const q = familyApps().map((a) => rt.statuses[a.id]).filter((st) => st && SS.isStale(st, now)); if (!q.length) return null;
   return h('div', { class: 'tiny dim quiet-line' }, `Not opened lately: ${q.map((st) => `${SS.meta(st.app, st).name}${st.updatedAt ? ` (${st.updatedAt.slice(8, 10)}/${st.updatedAt.slice(5, 7)})` : ''}`).join(', ')}. Citrus leaves out what they said back then.`);
 }
@@ -131,7 +131,7 @@ export function reviewsCard({ compact = false } = {}) {
 export const safe = (make, name) => { try { return make(); } catch (e) { console.error(name, e); return null; } };
 /** Today: the day, the box, then your cards. Until you order them yourself, what matters now comes first and the rest is under More. */
 export function renderToday(now = new Date(), { top = 6 } = {}) {
-  const list = [], add = (id, name, make, score, pin = false) => { const el = safe(make, name); if (el) list.push({ id, name, el, score, pin }); };
+  const list = [], add = (id, name, make, score, pin = false) => { const el = safe(make, name); if (el) { el.dataset.win = id; list.push({ id, name, el, score, pin }); } };
   add('germany', 'Germany', () => germanyCard(), 99, true); add('tray', 'From your box', () => trayCard(), 97, true);
   add('inbox', 'Sent to you', () => inboxCard(), 60);
   add('dates', 'Coming up', () => datesCard(now), ST.setting(rt.s, 'pushDates') === null ? 90 : 57);
@@ -139,9 +139,13 @@ export function renderToday(now = new Date(), { top = 6 } = {}) {
   add('week', 'This week', () => acrossCard({ compact: true }), 20);
   for (const m of safe(() => MIND.todayCards(now), 'Mind') || []) add(m.id, m.name, () => m.el, m.score);   // today's page, habits due, tasks, how the day felt, on this day, pinned notes
   add('reviews', 'Weekly reviews', () => reviewsCard({ compact: true }), RV.current(rt.reviews).some((r) => r.needsYou.length) ? 61 : 18);
-  list.sort((a, b) => b.score - a.score);
-  return [safe(() => hero(now), 'Today'), boxBar(), ...arrange('today', list, { top }), quietLine(now), arrangeBtn('today', CARDS),
+  list.sort((a, b) => b.score - a.score); seenOrder = list.filter((x) => !x.pin).map((x) => x.id);
+  const top1 = safe(() => hero(now), 'Today'), bar = boxBar(); if (top1) top1.dataset.win = 'now'; bar.dataset.win = 'box';
+  return [top1, bar, ...arrange('today', list, { top, hold: false }), quietLine(now),
     !Object.keys(rt.statuses).length ? card({ class: 'empty' }, h('p', {}, 'Your apps appear here once you sign in to Google with the button at the top.')) : null];
 }
-const CARDS = { inbox: 'Sent to you', dates: 'Coming up', plan: 'Your day', road: 'The road to Germany', apps: 'From your apps', week: 'This week', page: 'Today’s page', habits: 'Habits', tasks: 'Tasks', rate: 'How today felt', onthisday: 'On this day', pinned: 'Pinned notes', reviews: 'Weekly reviews' };
+/** The cards of this page as windows, in the order they stand now (hidden ones left out), for the first arranging. */
+const CARDS = ['plan', 'road', 'apps', 'inbox', 'dates', 'habits', 'tasks', 'rate', 'page', 'onthisday', 'pinned', 'week', 'reviews'];
+let seenOrder = [];
+export const pageOrder = () => keptOrder('today', [...seenOrder, ...CARDS.filter((id) => !seenOrder.includes(id))]);
 export const tomorrowKey = (now) => keyOf(addDays(now, 1));

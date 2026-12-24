@@ -196,6 +196,15 @@ export function todayCards(now = new Date()) {
   const pins = safe(TU.pinnedCard); if (pins) out.push({ id: 'pinned', name: 'Pinned notes', el: h('div', { class: 'mind' }, pins), score: 22 });
   return out;
 }
+/** One of these cards by itself, for a window of Today; null when it has nothing to show. */
+export function oneCard(id, now = new Date()) {
+  const open = LK.isOpen(), make = { page: () => (open ? JU.pageCard({ onToday: true }) : JU.lockGate({ compact: true })), habits: TU.habitsCard, tasks: TU.tasksCard, rate: TU.rateCard, onthisday: () => (open ? JU.onThisDayCard() : null), pinned: TU.pinnedCard }[id], el = make?.(now);
+  return el ? h('div', { class: 'mind' }, el) : null;
+}
+/** What small windows say about today. */
+export const taskState = (now) => { const b = M.taskBuckets(S(), now); return { late: b.overdue, today: b.today, soon: b.soon, open: b.overdue.length + b.today.length + b.soon.length + b.later.length + b.someday.length }; };
+export const habitState = (now) => M.habitsToday(S(), now, ctx.apps());
+export const write = () => JU.writeSheet('journal', { fresh: true });
 // for the short sheets at the start and end of a day (ui-day.js)
 export const dueToday = (now) => { const b = M.taskBuckets(S(), now); return [...b.overdue, ...b.today]; };
 export const tickTask = (id) => MS.update((s) => M.setTaskDone(s, id, true));

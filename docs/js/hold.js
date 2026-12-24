@@ -6,19 +6,19 @@
 //     there) and never inside something that scrolls sideways itself (the roster grid, a wide table).
 // Everything a hold opens must also be reachable by an ordinary press: a hold is the short way, never the only way.
 
-/** Press and hold, or right click. `run(event)` gets the event that fired it. */
-export function onHold(el, run, ms = 450) {
+/** Press and hold, or right click. `run(event)` gets the event that fired it. `skip(target)` true: that part keeps its own hold (2.34). */
+export function onHold(el, run, ms = 450, skip = null) {
   let t = 0, x = 0, y = 0, held = false, at = 0; const stop = () => { clearTimeout(t); t = 0; el.classList.remove('holding'); };
   const fire = (e) => { stop(); held = true; at = Date.now(); try { navigator.vibrate?.(12); } catch {} run(e); };
   el.classList.add('can-hold');
-  el.addEventListener('pointerdown', (e) => { if (e.button) return; held = false; x = e.clientX; y = e.clientY; el.classList.add('holding'); clearTimeout(t); t = setTimeout(() => fire(e), ms); });
+  el.addEventListener('pointerdown', (e) => { if (e.button || skip?.(e.target)) return; held = false; x = e.clientX; y = e.clientY; el.classList.add('holding'); clearTimeout(t); t = setTimeout(() => fire(e), ms); });
   el.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 9) stop(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, stop);
   // a right click opens it at once; an Android long press also sends "contextmenu", after the timer has already fired
-  el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (Date.now() - at < 800) return; if (t) stop(); fire(e); held = false; });
+  el.addEventListener('contextmenu', (e) => { if (skip?.(e.target)) return; e.preventDefault(); if (Date.now() - at < 800) return; if (t) stop(); fire(e); held = false; });
   el.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   // the keyboard's own way to the same menu: the Menu key, or Shift+F10
-  el.addEventListener('keydown', (e) => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); run(e); } });
+  el.addEventListener('keydown', (e) => { if (skip?.(e.target)) return; if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); run(e); } });
 }
 
 const scrollsSideways = (n, stopAt) => { for (; n && n !== stopAt.parentElement; n = n.parentElement) { if (!(n instanceof Element)) continue; if (n.scrollWidth > n.clientWidth + 6) { const o = getComputedStyle(n).overflowX; if (o === 'auto' || o === 'scroll') return true; } } return false; };

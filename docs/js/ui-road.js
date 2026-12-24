@@ -59,9 +59,11 @@ export function germanyView(now = new Date()) {
   ];
 }
 function baseSheet(v) { const i = input({ type: 'number', min: 0, max: 3000, step: 5, value: v || '', inputmode: 'numeric' }), close = sheet('Hours from before', [h('p', { class: 'small dim' }, 'German you did before Yuzu counted: a course, a teacher, an app. A rough number is fine.'), field('Hours', i), h('div', { class: 'row acts' }, btn('Save', () => { updateMore((m) => MO.put(m, 'road', { id: 'base', h: Math.max(0, Math.min(3000, +i.value || 0)) })); close(); }, 'primary'))]); }
-/** Today, on a day off: one line and one press. */
-export function roadCard(now) {
-  if (SH.dayOf(model(), keyOf(now)).kind === 'work' || !live('goals').some((g) => !g.paused && /german|deutsch/i.test(g.name))) return null; const x = numbers(now), d = x.decks[0], l = x.levels.find((y) => !y.passed), nx = R.nextSteps(x.steps, now, 1)[0]; if (!l || (!x.done && !d)) return null;
+/** What the small window of the road says. */
+export const roadNow = (now) => { const x = numbers(now), l = x.levels.find((y) => !y.passed); return { ...x, level: l, next: R.nextSteps(x.steps, now, 1)[0] }; };
+/** Today, on a day off: one line and one press. any: also on a shift day (its own window). */
+export function roadCard(now, any = false) {
+  if ((!any && SH.dayOf(model(), keyOf(now)).kind === 'work') || !live('goals').some((g) => !g.paused && /german|deutsch/i.test(g.name))) return null; const x = numbers(now), d = x.decks[0], l = x.levels.find((y) => !y.passed), nx = R.nextSteps(x.steps, now, 1)[0]; if (!l || (!x.done && !d)) return null;
   return card({ class: 'rd-today' }, h('button', { type: 'button', class: 'an-row', onClick: () => document.dispatchEvent(new CustomEvent('citrus:go', { detail: 'germany' })) }, art('de', 30), h('span', { class: 'grow' }, h('b', {}, `The road to ${l.id}, ${l.name}`), h('span', { class: 'an-t' }, [d?.current ? `${d.title} ${d.current}` : '', `${hrs(x.week)} this week`, nx ? nx.t.toLowerCase().replace(/^./, (c) => c.toUpperCase()) : ''].filter(Boolean).join(' · '))), ico('right', 18)));
 }
 // ── patterns
