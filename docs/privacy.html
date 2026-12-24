@@ -32,16 +32,15 @@ nav{border-top:1px solid var(--line);margin-top:38px;padding-top:14px;display:fl
 <li>In your own Google Drive and Google Calendar.</li>
 </ul>
 <p>Your files and events go straight between your browser and Google, encrypted. No Citrus server receives them, and there is no Citrus database. Two apps can keep their copy in a private GitHub repository instead, if you set that up yourself.</p>
-<p>The note helper for work keeps names, phone numbers and ID numbers on the device and leaves them out of what it saves to Google Drive.</p>
+<p>The note helper for work keeps names, phone numbers and ID numbers on the device and leaves them out of what it saves to Google Drive. File numbers (MRNs) go to Google Drive only locked with your own password.</p>
 <h2>How you stay signed in</h2>
 <p>The key Google gives an app lasts about an hour and is kept in your browser. So that you do not have to sign in every hour, a small service at yuzu.citrusgrove.dev, run by the person who made the apps, asks Google for the next one. For that, the lasting part of your sign-in and your email address are locked (encrypted) in a cookie in your own browser that web pages cannot read. The service opens it only for the moment it needs to ask Google, and passes the new key to the app. It does not store or record your sign-in, your address or the keys, and it never receives your files or events. The cookie ends after 180 days at the latest.</p>
-<p>When you sign in on a shared computer, a short code is kept for a few minutes and then deleted.</p>
+<p>When you sign in on a shared computer, a short code is kept for a few minutes and then deleted. That computer keeps the locked sign-in for 12 hours at most, and an encrypted copy of your work, which can hold names, until you press Finish. Before each new key, the service checks that the visit still exists in your Google Drive, so you can end it from your phone.</p>
 <p>Signing out in one app ends this for all of them, on every device, as soon as there is a connection to tell Google. If you did not connect Google, the service is never asked.</p>
 <h2>Who gets the data</h2>
 <p>Nobody else. Data from your Google account is not sold, not shared, not used for advertising, and not used to train artificial intelligence. No other person reads it.</p>
 <p>A few features ask another website for public facts, for example the cover of a book in your list, or the games and music in an account whose name you typed in. Only that title or name is sent, never your Google sign-in or your files. The apps and the sign-in service run on Cloudflare, which sees the usual technical details of a visit, such as an IP address. Fonts come from Google Fonts.</p>
 <p>If you speak to an app instead of typing, your browser turns the speech into text, and its maker may receive the sound for that. A chat or file that you share with an app is read on your device; the app keeps what you choose to keep.</p>
-<p>One study app can have a typed answer marked by an AI service (Anthropic). It is off unless it has been switched on, and then only the question and that answer are sent.</p>
 <p>The use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
 <h2>How long it is kept, and how to delete it</h2>
 <p>For as long as you keep it. To delete it:</p>
