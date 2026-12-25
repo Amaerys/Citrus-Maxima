@@ -1,6 +1,7 @@
 // Citrus Maxima 3 — the hub of the family, rebuilt 15/12/2026 for citrus.citrusgrove.dev. Lean hub (owner's choice): Today, Plan,
 // Mind (Bergamot folded in, 3.1), Apps, Settings. Shifts only from Opus; two-way calendar; nothing planned until accepted. This file: the shell, tabs, wide
 // cockpit, deep links, keys and gamepad, the sync timer and notifications.
+import { onTurn } from './turn.js';
 import { createFeedback, openFix } from './feedback.js';
 import { h, toast, keyOf } from './util.js';
 import * as G from './google.js';
@@ -168,7 +169,7 @@ export function boot() {
   MIND.initMind({ render, go });
   incoming();
   subscribe(render); let had = G.isSignedIn(); G.onAuth(() => { render(); const has = G.isSignedIn(); if (has && !had && !rt.syncing) setTimeout(() => syncAll({}).catch(() => {}), 50); had = has; });
-  const step = () => [900, 1000, 1200, 1400, 1701, 2200].filter((w) => innerWidth >= w).length; let lastW = step(); addEventListener('resize', () => { if (step() !== lastW) { lastW = step(); render(); } });
+  onTurn([900, 1000, 1200, 1400, 1701, 2200], render);
   WB.open(); render();
   const first = () => syncAll({ manual: true }).then(() => G.learnHint()).catch((e) => toast(e.message));
   back.catch(() => false).then((ok) => { if (ok) toast('Signed in to Google'); if (G.isSignedIn()) first(); else if (!G.problem) G.renewQuietly().then((ok) => { if (ok) first(); }); });   // no tap while this browser is signed in to Google
