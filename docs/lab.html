@@ -4,6 +4,7 @@
      lab.html?app=Opus&ref=<commit>&w=390&h=800&view=today&at=2026-12-24T10:30 · without app= it runs Citrus; an app needs test/lab/start.js
      several at once: w=924,740 with h=1400,840 · view=today,plan&ui=paper,arcade&z=.6 · steps after the start: do=text:Arrange|scroll:400|hold:.wg-b|size:924x1400 (one list per frame, split by ;;)
      fit=1 says what runs off the side, how much of the width is used, and which buttons are too small for a finger.
+     touch=1 draws the page as for a finger (pointer: coarse, no hover), which this browser cannot do by itself.
      It cannot touch real data: the app runs in a sandboxed frame with storage of its own that is gone on reload. -->
 <style>body{margin:0;font:13px/1.4 system-ui;background:#ddd;color:#111;display:flex;gap:12px;flex-wrap:wrap}iframe{border:0;background:#fff;flex:none}pre{margin:8px;white-space:pre-wrap;max-width:560px}</style></head>
 <body><pre id="log" role="log"></pre>
@@ -30,7 +31,8 @@ const prelude = (o) => `<base href="${base}docs/"><script>(() => { const o = ${J
   if (o.net !== 'on') { const rf = window.fetch; window.fetch = (u, x) => String(u?.url || u).startsWith(o.base) ? rf(u, x) : Promise.reject(new Error('offline in the lab')); }
 })();<\/script>`;
 try {
-  const html = await (await fetch(base + 'docs/index.html')).text();
+  let html = await (await fetch(base + 'docs/index.html')).text();
+  if (q.get('touch')) for (const [tag, href] of [...html.matchAll(/<link rel="stylesheet" href="(css\/[\w.-]+)">/g)]) { const css = (await (await fetch(base + 'docs/' + href)).text()).replace(/\(pointer: ?coarse\)|\(hover: ?none\)/g, '(min-width: 1px)').replace(/\(pointer: ?fine\)|\(hover: ?hover\)/g, '(max-width: 1px)').replace(/url\((["']?)\.\.\//g, 'url($1'); html = html.replace(tag, () => `<style>${css}</style>`); }
   for (const { f, o } of frames) f.srcdoc = html.replace(/<head>/, '<head>' + prelude(o)).replace(/<link rel="manifest"[^>]*>/, '').replace(/<script type="module" src="js\/app.js"[^>]*><\/script>/, '<script type="module" src="../test/lab/start.js"><\/script>');
 } catch (e) { say('Could not load that commit: ' + e.message); }
 </script></body></html>
