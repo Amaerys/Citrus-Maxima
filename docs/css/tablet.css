@@ -15,6 +15,9 @@
   main { padding: 18px 20px 96px; }
   #toast, #toasts { left: calc(50% + 47px); }
 }
+@media (min-width: 900px) and (max-width: 1199px) and (max-height: 520px) {   /* a phone held sideways */
+  .tabs { overflow-y: auto; gap: 2px; padding-top: 8px; } .tabs button { min-height: 50px; padding: 4px; } .rail-brand { padding-bottom: 6px; } .rail-brand .mark { width: 32px; height: 32px; }
+}
 
 /* Today: the short cards flow under each other in two columns, without holes */
 @media (min-width: 900px) and (max-width: 1399px) {
