@@ -89,14 +89,15 @@ export function onThisDayCard() {
 }
 
 // ───────────────────────────────────────── the tab
-export function renderJournal() {
+/** wide (a tablet held sideways): today's page and the month on the left, what you wrote on the right. */
+export function renderJournal({ wide = false } = {}) {
   if (!ctx.journalOpen()) return [h('div', { class: 'pg-head' }, h('h1', {}, 'Journal')), lockGate()];
   const s = S(), list = J.entriesList(s);
   const seg = h('div', { class: 'seg', role: 'tablist' }, [['entries', 'Entries'], ['calendar', 'Calendar'], ['trends', 'Trends'], ['marks', 'People & tags']].map(([k, l]) => h('button', { role: 'tab', class: ui.seg === k ? 'active' : '', 'aria-selected': String(ui.seg === k), onClick: () => { ui.seg = k; ctx.render(); } }, l)));
   const body = { entries: entriesView, calendar: calendarView, trends: trendsView, marks: marksView }[ui.seg]();
   return [h('div', { class: 'pg-head' }, h('h1', {}, 'Journal'), h('div', { class: 'small muted' }, list.length ? `${plural(list.length, 'entry', 'entries')}${LK.isOn() ? ' · locked when you leave' : ''}` : '')),
     LK.isOn() ? h('button', { type: 'button', class: 'btn sm ghost', style: { margin: '0 0 12px' }, onClick: () => { LK.lockNow(); ctx.render(); } }, 'Lock now') : null,
-    pageCard(), onThisDayCard(), h('div', { class: 'segbar' }, seg), body,
+    ...(wide ? [h('div', { class: 'jr2' }, h('div', {}, pageCard(), onThisDayCard(), ui.seg === 'calendar' ? null : calendarView()), h('div', {}, h('div', { class: 'segbar' }, seg), body))] : [pageCard(), onThisDayCard(), h('div', { class: 'segbar' }, seg), body]),
   ];
 }
 /** For the folded part at the end of the journal: whose notes show, and taking it all with you. */
