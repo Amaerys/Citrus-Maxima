@@ -1,8 +1,9 @@
 /* The tablet (25/12/2026: a Galaxy Tab S8 Ultra is 1480 x 924 sideways, 924 x 1480 upright, about 735 and 985 in split screen; it is held in
    two hands and touched). Everything here ends at 1700 px or needs a finger, so the phone and the large monitor keep their own page. */
+/* A phone turned sideways is about 915 x 412: every rule from 900 px also asks for 600 px of height, or for 970 px of width (the tablet with its keyboard open is low too). */
 
 /* upright: the menu is a slim column of pictures with their names, and the page gets the width */
-@media (min-width: 900px) and (max-width: 1199px) {
+@media (min-width: 900px) and (min-height: 600px) and (max-width: 1199px), (min-width: 970px) and (max-width: 1199px) {
   .tabs { width: 94px; padding: 14px 8px; gap: 6px; }
   .tabs button { flex-direction: column; justify-content: center; gap: 4px; min-height: 64px; padding: 8px 4px; font-size: .8em; }
   .tabs .ti svg { width: 26px; height: 26px; }
@@ -15,12 +16,12 @@
   main { padding: 18px 20px 96px; }
   #toast, #toasts { left: calc(50% + 47px); }
 }
-@media (min-width: 900px) and (max-width: 1199px) and (max-height: 520px) {   /* a phone held sideways */
+@media (min-width: 970px) and (max-width: 1199px) and (max-height: 520px) {   /* half the tablet with the keyboard open */
   .tabs { overflow-y: auto; gap: 2px; padding-top: 8px; } .tabs button { min-height: 50px; padding: 4px; } .rail-brand { padding-bottom: 6px; } .rail-brand .mark { width: 32px; height: 32px; }
 }
 
 /* Today: the short cards flow under each other in two columns, without holes */
-@media (min-width: 900px) and (max-width: 1399px) {
+@media (min-width: 900px) and (min-height: 600px) and (max-width: 1399px), (min-width: 970px) and (max-width: 1399px) {
   .view-today:not(.has-wins) { display: block; columns: 2; column-gap: 16px; }
   .view-today:not(.has-wins) > * { break-inside: avoid; }
   .view-today:not(.has-wins) > :is(h1, .hero, .bx-bar, .more, .empty, .tray, .arr-btn, .quiet-line) { column-span: all; }
@@ -28,7 +29,7 @@
   .pw { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .pw > .wg { grid-column: 1 / -1; grid-row: 1; } .pw-s + .pw-s { grid-column: 2; }
   .wg-hours, .wg-col { height: clamp(calc(var(--h) * 38px), calc(100vh - 560px), calc(var(--h) * 50px)); }
 }
-@media (min-width: 900px) and (max-width: 1700px) {
+@media (min-width: 900px) and (min-height: 600px) and (max-width: 1700px), (min-width: 970px) and (max-width: 1700px) {
   .view { max-width: none; }
   .view-settings, .view-plan:not(:has(> .pw)):has(> .card ~ .card) { columns: 2; column-gap: 18px; } .view-settings > *, .view-plan > * { break-inside: avoid; }
   .view-settings > h1, .view-plan > :is(h1, .seg) { column-span: all; } .view-plan > .seg { display: flex; width: fit-content; margin-bottom: 16px; }
@@ -46,8 +47,8 @@
   .jr2 { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); gap: 20px; align-items: start; } .jr2 > div { min-width: 0; }
 }
 /* fingers: nothing smaller than 40 px where there is room for it, and no keyboard hints on a glass screen */
-@media (pointer: coarse) and (min-width: 700px) {
+@media (pointer: coarse) and (min-width: 700px) and (min-height: 600px), (pointer: coarse) and (min-width: 970px) {
   .btn.sm, .mind .btn.sm { min-height: 42px; padding-inline: 15px; } .btn.icon { min-width: 44px; min-height: 44px; } .seg button { min-height: 42px; }
   .wg-h { min-height: 64px; }
 }
-@media (hover: none) { .rail-foot { display: none; } }
+@media (hover: none) and (min-height: 600px), (hover: none) and (min-width: 970px) { .rail-foot { display: none; } }

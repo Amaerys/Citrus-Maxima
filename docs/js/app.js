@@ -94,7 +94,7 @@ function body() {
     h('div', { class: 'ck-col', 'data-tab': view.ck }, h('div', { class: 'row ck-switch' }, ...[['mind', 'Mind'], ['apps', 'Apps']].map(([id, l]) => h('button', { type: 'button', class: `ck-h ck-tab ${view.ck === id ? 'on' : ''}`, 'aria-pressed': String(view.ck === id), onClick: () => { view.ck = id; try { localStorage.setItem('citrus.ck3', id); } catch {} render(); } }, l))),
       ...(view.ck === 'mind' ? [MIND.renderMind({ compact: true })] : renderApps(rr))));
   const title = { today: 'Today', plan: 'Plan', mind: 'Mind', apps: 'Apps', settings: 'Settings' }[view.tab];
-  const parts = view.tab === 'today' ? renderToday(now) : view.tab === 'plan' ? renderPlan(now, { wide: innerWidth >= 900 }) : view.tab === 'mind' ? [MIND.renderMind()] : view.tab === 'apps' ? renderApps(rr) : renderSettings(rr);
+  const parts = view.tab === 'today' ? renderToday(now) : view.tab === 'plan' ? renderPlan(now, { wide: innerWidth >= 970 || (innerWidth >= 900 && innerHeight >= 600) }) : view.tab === 'mind' ? [MIND.renderMind()] : view.tab === 'apps' ? renderApps(rr) : renderSettings(rr);
   const el = h('div', { class: `view view-${view.tab}`, 'data-tab': view.tab }, h('h1', {}, title), ...parts); return view.tab === 'today' ? WB.natural(el) : el;
 }
 let painting = false;
