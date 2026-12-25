@@ -28,7 +28,7 @@
 @media (min-width: 900px) and (max-width: 1700px) {
   .view { max-width: none; }
   .view-settings, .view-plan:not(:has(> .pw)):has(> .card ~ .card) { columns: 2; column-gap: 18px; } .view-settings > *, .view-plan > * { break-inside: avoid; }
-  .view-settings > h1, .view-plan > :is(h1, .seg) { column-span: all; } .view-plan > .seg { margin-bottom: 16px; }
+  .view-settings > h1, .view-plan > :is(h1, .seg) { column-span: all; } .view-plan > .seg { display: flex; width: fit-content; margin-bottom: 16px; }
   /* Apps: the map and every app on one screen */
   .view-apps > .constel .constellation { max-height: 46vh; } .view-apps > .apps-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; }
   /* Mind: tasks and habits in columns; a day's page beside the entries (journal-ui.js, from 1200) */
