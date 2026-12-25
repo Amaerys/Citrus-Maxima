@@ -173,12 +173,12 @@ export function renderMind({ compact = false } = {}) {
     h('button', { class: 'btn sm ghost mind-find', type: 'button', title: 'Search (/)', 'aria-label': 'Search', onClick: () => openBox() }, ico('search', 18)),
     mv.part === 'journal' ? null : h('button', { class: 'btn sm primary', type: 'button', title: 'Write (w)', 'aria-label': 'Write in the journal', onClick: () => JU.writeSheet('journal', { fresh: true }) }, ico('journal', 18), h('span', { class: 'mind-w' }, 'Write')));
   let body;
-  try { body = M.isEmpty(s) && mv.part === 'journal' && !compact ? [...TU.guide(), JU.renderJournal()] : { journal: JU.renderJournal, notes: NU.renderNotes, tasks: KU.renderTasks, habits: KU.renderHabits }[mv.part](); }
+  try { body = M.isEmpty(s) && mv.part === 'journal' && !compact ? [...TU.guide(), JU.renderJournal()] : { journal: () => JU.renderJournal({ wide: !compact && innerWidth >= 1200 && innerWidth <= 1700 }), notes: NU.renderNotes, tasks: KU.renderTasks, habits: KU.renderHabits }[mv.part](); }
   catch (e) { console.error(e); body = [h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This part hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another part or sync.'), h('div', { class: 'tiny dim' }, String(e?.message || e).slice(0, 160)))]; }
   const more = !compact && mv.part === 'journal' ? h('details', { class: 'mind-more', open: LK.isOn() && !LK.isOpen() ? true : null }, h('summary', {}, `More · lock, export, notes from your apps${LK.isOn() ? ' · lock on' : ''}`), ...JU.journalMore(), lockCard(), moreCard()) : null;
   const nodes = [importCard(), picker, body, more].flat(Infinity).filter(Boolean);
   for (const n of nodes) for (const t of n.matches?.('.pg-head') ? [n] : n.querySelectorAll?.('.pg-head') || []) t.querySelector('h1')?.remove();   // the part picker already names the page
-  return h('div', { class: 'mind' }, ...nodes);
+  return h('div', { class: `mind part-${mv.part}` }, ...nodes);
 }
 
 /** Mind's cards on Today, scored like the app cards: [{el, score}]. */

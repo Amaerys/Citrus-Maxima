@@ -1,6 +1,7 @@
 // Citrus Maxima 3 — the hub of the family, rebuilt 15/12/2026 for citrus.citrusgrove.dev. Lean hub (owner's choice): Today, Plan,
 // Mind (Bergamot folded in, 3.1), Apps, Settings. Shifts only from Opus; two-way calendar; nothing planned until accepted. This file: the shell, tabs, wide
 // cockpit, deep links, keys and gamepad, the sync timer and notifications.
+import { onTurn } from './turn.js';
 import { createFeedback, openFix } from './feedback.js';
 import { h, toast, keyOf } from './util.js';
 import * as G from './google.js';
@@ -93,7 +94,7 @@ function body() {
     h('div', { class: 'ck-col', 'data-tab': view.ck }, h('div', { class: 'row ck-switch' }, ...[['mind', 'Mind'], ['apps', 'Apps']].map(([id, l]) => h('button', { type: 'button', class: `ck-h ck-tab ${view.ck === id ? 'on' : ''}`, 'aria-pressed': String(view.ck === id), onClick: () => { view.ck = id; try { localStorage.setItem('citrus.ck3', id); } catch {} render(); } }, l))),
       ...(view.ck === 'mind' ? [MIND.renderMind({ compact: true })] : renderApps(rr))));
   const title = { today: 'Today', plan: 'Plan', mind: 'Mind', apps: 'Apps', settings: 'Settings' }[view.tab];
-  const parts = view.tab === 'today' ? renderToday(now) : view.tab === 'plan' ? renderPlan(now, { wide: wide() }) : view.tab === 'mind' ? [MIND.renderMind()] : view.tab === 'apps' ? renderApps(rr) : renderSettings(rr);
+  const parts = view.tab === 'today' ? renderToday(now) : view.tab === 'plan' ? renderPlan(now, { wide: innerWidth >= 900 }) : view.tab === 'mind' ? [MIND.renderMind()] : view.tab === 'apps' ? renderApps(rr) : renderSettings(rr);
   const el = h('div', { class: `view view-${view.tab}`, 'data-tab': view.tab }, h('h1', {}, title), ...parts); return view.tab === 'today' ? WB.natural(el) : el;
 }
 let painting = false;
@@ -168,7 +169,7 @@ export function boot() {
   MIND.initMind({ render, go });
   incoming();
   subscribe(render); let had = G.isSignedIn(); G.onAuth(() => { render(); const has = G.isSignedIn(); if (has && !had && !rt.syncing) setTimeout(() => syncAll({}).catch(() => {}), 50); had = has; });
-  const step = () => `${wide()}${innerWidth >= 1000}${innerWidth >= 2200}`; let lastW = step(); addEventListener('resize', () => { if (step() !== lastW) { lastW = step(); render(); } });
+  onTurn([900, 1000, 1200, 1400, 1701, 2200], render);
   WB.open(); render();
   const first = () => syncAll({ manual: true }).then(() => G.learnHint()).catch((e) => toast(e.message));
   back.catch(() => false).then((ok) => { if (ok) toast('Signed in to Google'); if (G.isSignedIn()) first(); else if (!G.problem) G.renewQuietly().then((ok) => { if (ok) first(); }); });   // no tap while this browser is signed in to Google
