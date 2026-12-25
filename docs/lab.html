@@ -5,20 +5,22 @@
      several at once: w=924,740 with h=1400,840 · view=today,plan&ui=paper,arcade&z=.6 · steps after the start: do=text:Arrange|scroll:400|hold:.wg-b|size:924x1400 (one list per frame, split by ;;)
      fit=1 says what runs off the side, how much of the width is used, and which buttons are too small for a finger.
      touch=1 draws the page as for a finger (pointer: coarse, no hover), which this browser cannot do by itself.
+     against=<older commit> runs every frame on both commits and says whether each part of the page still stands in the same place at the same size (for the phone and the monitor); keep the list short.
      It cannot touch real data: the app runs in a sandboxed frame with storage of its own that is gone on reload. -->
 <style>body{margin:0;font:13px/1.4 system-ui;background:#ddd;color:#111;display:flex;gap:12px;flex-wrap:wrap}iframe{border:0;background:#fff;flex:none}pre{margin:8px;white-space:pre-wrap;max-width:560px}</style></head>
 <body><pre id="log" role="log"></pre>
 <script type="module">
 const q = new URLSearchParams(location.search), ref = /^[\w.-]{3,64}$/.test(q.get('ref') || '') ? q.get('ref') : 'main', log = document.getElementById('log');
 const APPS = ['Citrus-Maxima', 'Opus', 'Sudachi', 'MyLibrary', 'Broom', 'Vehicular'], app = APPS.includes(q.get('app')) ? q.get('app') : APPS[0], hs = (q.get('h') || '').split(',');
-const base = `https://cdn.jsdelivr.net/gh/Amaerys/${app}@${ref}/`, say = (t) => { log.textContent += t + '\n'; }, list = (k) => (q.get(k) || '').split(','), dos = (q.get('do') || '').split(';;'), frames = [];
-for (const [wi, w] of list('w').entries()) for (const ui of list('ui')) for (const [i, view] of list('view').entries()) for (const d of q.has('view') && list('view').length > 1 ? [dos[i] ?? dos[0]] : dos) {
+const at = (r) => `https://cdn.jsdelivr.net/gh/Amaerys/${app}@${r}/`, base = at(ref), old = /^[\w.-]{3,64}$/.test(q.get('against') || '') ? at(q.get('against')) : '', say = (t) => { log.textContent += t + '\n'; }, list = (k) => (q.get(k) || '').split(','), dos = (q.get('do') || '').split(';;'), frames = [];
+for (const [wi, w] of list('w').entries()) for (const ui of list('ui')) for (const [i, view] of list('view').entries()) for (const b of old ? [old, base] : [base]) for (const d of q.has('view') && list('view').length > 1 ? [dos[i] ?? dos[0]] : dos) {
   const f = document.createElement('iframe'), z = +q.get('z') || 1; f.title = `${app} ${ui} ${view}`; f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-downloads allow-popups'); f.width = w || 390; f.height = hs[wi] || hs[0] || 800; f.style.zoom = z;
-  document.body.insertBefore(f, log); frames.push({ f, o: { seed: q.get('seed') || '', at: q.get('at') || '', run: q.get('run') || '', ui, view, do: d, net: q.get('net') || '', fit: q.get('fit') || '', old: q.get('old') || '', base } });
+  document.body.insertBefore(f, log); frames.push({ f, o: { seed: q.get('seed') || '', at: q.get('at') || '', run: q.get('run') || '', ui, view, do: d, net: q.get('net') || '', fit: q.get('fit') || '', old: q.get('old') || '', base: b, geo: old ? `${w} ${ui} ${view} ${d}` : '' } });
 }
-addEventListener('message', (e) => { const x = frames.find(y => e.source === y.f.contentWindow); if (x && Array.isArray(e.data?.size)) { [x.f.width, x.f.height] = e.data.size.map(Number); return; } if (frames.some(x => e.source === x.f.contentWindow) && typeof e.data?.lab === 'string') say(e.data.lab); });
+const same = {}; function compare(o, l) { const p = same[o.geo] ??= {}; p[o.base === old ? 'a' : 'b'] = l; if (!p.a || !p.b) return; const d = []; for (let i = 0; i < Math.max(p.a.length, p.b.length) && d.length < 4; i++) if (p.a[i] !== p.b[i]) d.push(`${p.a[i]} => ${p.b[i]}`); say(d.length ? `DIFFERENT ${o.geo}: ${d.join(' | ')}` : `same ${o.geo}: ${p.a.length} parts`); }
+addEventListener('message', (e) => { const x = frames.find(y => e.source === y.f.contentWindow); if (x && Array.isArray(e.data?.geo)) return compare(x.o, e.data.geo); if (x && Array.isArray(e.data?.size)) { [x.f.width, x.f.height] = e.data.size.map(Number); return; } if (frames.some(x => e.source === x.f.contentWindow) && typeof e.data?.lab === 'string') say(e.data.lab); });
 // storage, the clock and the few things a sandboxed page may not touch, before the app starts
-const prelude = (o) => `<base href="${base}docs/"><script>(() => { const o = ${JSON.stringify(o).replace(/</g, '\\u003c')}; window.LAB = o;
+const prelude = (o) => `<base href="${o.base}docs/"><script>(() => { const o = ${JSON.stringify(o).replace(/</g, '\\u003c')}; window.LAB = o;
   const mem = () => { const m = new Map(); return new Proxy({ getItem: (k) => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(String(k)); }, clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } }, { ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: (t, k) => m.has(k) ? { value: m.get(k), enumerable: true, configurable: true } : undefined }); };
   for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { value: mem() });
   Object.defineProperty(window, 'BroadcastChannel', { value: undefined });
@@ -28,11 +30,12 @@ const prelude = (o) => `<base href="${base}docs/"><script>(() => { const o = ${J
   const tell = (t) => parent.postMessage({ lab: String(t) }, '*'); window.LAB.say = tell;
   addEventListener('error', (e) => tell('ERROR ' + (e.message || 'could not load ' + (e.target?.src || e.target?.href || '?'))), true); addEventListener('unhandledrejection', (e) => tell('ERROR ' + (e.reason?.message || e.reason)));
   const ce = console.error; console.error = (...a) => { tell('console: ' + a.map(x => x?.stack || x).join(' ').slice(0, 400)); ce(...a); };
+  if (o.geo) { let last = '', still = 0; const measure = () => [...document.querySelectorAll('body *')].filter(e => !/^(SCRIPT|STYLE)$/.test(e.tagName) && !e.closest('svg *') && e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return e.tagName.toLowerCase() + '.' + String(e.getAttribute('class') || '').split(' ').join('.') + ' ' + [r.x, r.y, r.width, r.height].map(Math.round); }); const t = setInterval(() => { const l = measure(), k = l.join(); still = k === last && l.length > 40 ? still + 1 : 0; last = k; if (still >= 4 || performance.now() > 40000) { clearInterval(t); parent.postMessage({ geo: l }, '*'); } }, 700); }
   if (o.net !== 'on') { const rf = window.fetch; window.fetch = (u, x) => String(u?.url || u).startsWith(o.base) ? rf(u, x) : Promise.reject(new Error('offline in the lab')); }
 })();<\/script>`;
-try {
+try { for (const base of old ? [old, at(ref)] : [at(ref)]) {
   let html = await (await fetch(base + 'docs/index.html')).text();
   if (q.get('touch')) for (const [tag, href] of [...html.matchAll(/<link rel="stylesheet" href="(css\/[\w.-]+)">/g)]) { const css = (await (await fetch(base + 'docs/' + href)).text()).replace(/\(pointer: ?coarse\)|\(hover: ?none\)/g, '(min-width: 1px)').replace(/\(pointer: ?fine\)|\(hover: ?hover\)/g, '(max-width: 1px)').replace(/url\((["']?)\.\.\//g, 'url($1'); html = html.replace(tag, () => `<style>${css}</style>`); }
-  for (const { f, o } of frames) f.srcdoc = html.replace(/<head>/, '<head>' + prelude(o)).replace(/<link rel="manifest"[^>]*>/, '').replace(/<script type="module" src="js\/app.js"[^>]*><\/script>/, '<script type="module" src="../test/lab/start.js"><\/script>');
-} catch (e) { say('Could not load that commit: ' + e.message); }
+  for (const { f, o } of frames) if (o.base === base) f.srcdoc = html.replace(/<head>/, '<head>' + prelude(o)).replace(/<link rel="manifest"[^>]*>/, '').replace(/<script type="module" src="js\/app.js"[^>]*><\/script>/, '<script type="module" src="../test/lab/start.js"><\/script>');
+} } catch (e) { say('Could not load that commit: ' + e.message); }
 </script></body></html>
